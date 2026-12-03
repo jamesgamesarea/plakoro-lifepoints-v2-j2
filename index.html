@@ -1,0 +1,2082 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#b91c1c" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="PLAKORO 雙人血量計" />
+  <meta name="description" content="PLAKORO 寶可夢骰子對戰雙人血量控制器網頁版，支援精靈球／超級球／高級球／大師球／雙屬性動態戰鬥場 5 種樣式、0-500 血量設定、±10 增減、1/2 階進化加血與即時屬性相剋提醒。" />
+  <meta property="og:title" content="PLAKORO 寶可夢對戰 血量控制器（雙人版）" />
+  <meta property="og:description" content="免安裝開啟網址即用！5 種精靈球與動態屬性戰鬥場外觀、手機平板一屏操作、自訂血量上限、1/2 階進化與即時屬性相剋提醒。" />
+  <title>PLAKORO 寶可夢對戰 血量控制器</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Noto Sans TC & Chakra Petch -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,600;0,700;1,700&family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans TC"', 'sans-serif'],
+            display: ['"Chakra Petch"', '"Noto Sans TC"', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    /* 鎖定單一視窗高度，手機／平板觸控零捲動 */
+    html, body {
+      height: 100vh;
+      height: 100dvh;
+      width: 100vw;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      overscroll-behavior: none;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    /* 支援 iPhone/iPad 劉海與底部安全區域 */
+    #app-shell {
+      position: fixed;
+      inset: 0;
+      height: 100vh;
+      height: 100dvh;
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+      padding-left: env(safe-area-inset-left, 0px);
+      padding-right: env(safe-area-inset-right, 0px);
+      transition: background 0.35s ease;
+    }
+
+    /* 球體專屬裝飾紋路預設隱藏，依樣式顯現 */
+    #ball-decor-great,
+    #ball-decor-ultra,
+    #ball-decor-master,
+    #stadium-decor {
+      opacity: 0;
+      transition: opacity 0.35s ease;
+    }
+
+    /* =====================================================================
+       外觀一：🔴 精靈球樣式 (Poké Ball Style)
+       上紅圓頂（2P 對方）+ 中央黑腰帶與精靈球中控鈕 + 下純白珍珠區（1P 我方）
+       ===================================================================== */
+    #app-shell[data-style="pokeball"] {
+      background: #f8fafc;
+    }
+
+    #app-shell[data-style="pokeball"] #top-style-header {
+      background: linear-gradient(180deg, #991b1b 0%, #b91c1c 100%);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+    }
+
+    #app-shell[data-style="pokeball"] #panel-p2 {
+      background:
+        radial-gradient(ellipse 90% 60% at 22% 10%, rgba(255, 255, 255, 0.28) 0%, transparent 60%),
+        linear-gradient(180deg, #dc2626 0%, #ef4444 55%, #b91c1c 100%);
+    }
+
+    #app-shell[data-style="pokeball"] #card-p2 {
+      background: rgba(127, 29, 29, 0.28);
+      border-color: rgba(255, 255, 255, 0.78);
+    }
+
+    #app-shell[data-style="pokeball"] #name-p2 {
+      color: #ffffff;
+      text-shadow: 0 1px 4px rgba(69, 10, 10, 0.92);
+    }
+
+    #app-shell[data-style="pokeball"] #hp-current-p2 {
+      color: #fef08a;
+      text-shadow: 0 2px 6px rgba(69, 10, 10, 0.95), 0 0 2px rgba(69, 10, 10, 0.95);
+    }
+
+    #app-shell[data-style="pokeball"] #hp-slash-p2,
+    #app-shell[data-style="pokeball"] #hp-max-p2 {
+      color: #ffffff;
+      text-shadow: 0 2px 5px rgba(69, 10, 10, 0.92);
+    }
+
+    #app-shell[data-style="pokeball"] #hp-percent-p2 {
+      color: #fef08a;
+      text-shadow: 0 1px 3px rgba(69, 10, 10, 0.92);
+    }
+
+    #app-shell[data-style="pokeball"] #btn-minus-p2 {
+      border: 2px solid rgba(255, 255, 255, 0.85);
+    }
+
+    #app-shell[data-style="pokeball"] #card-p1 {
+      border-color: #fca5a5;
+    }
+
+    /* 四款球體樣式共用的中央黑腰帶、2P 霧面裝飾與純白珍珠下半部（1P 區） */
+    #app-shell[data-style="pokeball"] #card-p1,
+    #app-shell[data-style="greatball"] #card-p1,
+    #app-shell[data-style="ultraball"] #card-p1,
+    #app-shell[data-style="masterball"] #card-p1 {
+      background: rgba(255, 255, 255, 0.88);
+    }
+
+    #app-shell[data-style="pokeball"] #inline-type-bar-p2,
+    #app-shell[data-style="greatball"] #inline-type-bar-p2,
+    #app-shell[data-style="ultraball"] #inline-type-bar-p2,
+    #app-shell[data-style="masterball"] #inline-type-bar-p2 {
+      background: rgba(255, 255, 255, 0.22);
+      border-color: rgba(255, 255, 255, 0.38);
+    }
+
+    #app-shell[data-style="pokeball"] #edit-icon-p2,
+    #app-shell[data-style="greatball"] #edit-icon-p2,
+    #app-shell[data-style="ultraball"] #edit-icon-p2,
+    #app-shell[data-style="masterball"] #edit-icon-p2 {
+      color: rgba(255, 255, 255, 0.88);
+    }
+
+    #app-shell[data-style="pokeball"] #hp-badge-p2,
+    #app-shell[data-style="greatball"] #hp-badge-p2,
+    #app-shell[data-style="ultraball"] #hp-badge-p2,
+    #app-shell[data-style="masterball"] #hp-badge-p2 {
+      border: 1px solid rgba(251, 191, 36, 0.8);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+    }
+
+    #app-shell[data-style="pokeball"] #center-divider,
+    #app-shell[data-style="greatball"] #center-divider,
+    #app-shell[data-style="ultraball"] #center-divider,
+    #app-shell[data-style="masterball"] #center-divider {
+      background: linear-gradient(180deg, #0f172a 0%, #1e293b 50%, #020617 100%);
+      border-color: #020617;
+      box-shadow: 0 0 18px rgba(0, 0, 0, 0.4);
+    }
+
+    #app-shell[data-style="pokeball"] #panel-p1,
+    #app-shell[data-style="greatball"] #panel-p1,
+    #app-shell[data-style="ultraball"] #panel-p1,
+    #app-shell[data-style="masterball"] #panel-p1 {
+      background:
+        radial-gradient(ellipse 100% 45% at 50% 100%, rgba(148, 163, 184, 0.28) 0%, transparent 70%),
+        linear-gradient(180deg, #ffffff 0%, #f8fafc 65%, #e2e8f0 100%);
+    }
+
+    /* =====================================================================
+       外觀二：🔵 超級球樣式 (Great Ball Style)
+       經典寶藍球頂 + 兩側斜切鮮紅條紋 + 黑腰帶 + 珍珠白下身
+       ===================================================================== */
+    #app-shell[data-style="greatball"] {
+      background: #f8fafc;
+    }
+
+    #app-shell[data-style="greatball"] #top-style-header {
+      background: linear-gradient(180deg, #1e3a8a 0%, #1d4ed8 100%);
+      border-bottom: 2px solid #ef4444;
+    }
+
+    #app-shell[data-style="greatball"] #panel-p2 {
+      background:
+        radial-gradient(ellipse 90% 60% at 22% 10%, rgba(255, 255, 255, 0.28) 0%, transparent 60%),
+        linear-gradient(180deg, #1d4ed8 0%, #2563eb 55%, #1e40af 100%);
+    }
+
+    #app-shell[data-style="greatball"] #card-p2 {
+      background: rgba(15, 23, 42, 0.30);
+      border-color: rgba(255, 255, 255, 0.8);
+    }
+
+    #app-shell[data-style="greatball"] #name-p2 {
+      color: #ffffff;
+      text-shadow: 0 1px 4px rgba(15, 23, 42, 0.95);
+    }
+
+    #app-shell[data-style="greatball"] #hp-current-p2 {
+      color: #fef08a;
+      text-shadow: 0 2px 6px rgba(15, 23, 42, 0.96), 0 0 2px rgba(15, 23, 42, 0.96);
+    }
+
+    #app-shell[data-style="greatball"] #hp-slash-p2,
+    #app-shell[data-style="greatball"] #hp-max-p2 {
+      color: #ffffff;
+      text-shadow: 0 2px 5px rgba(15, 23, 42, 0.95);
+    }
+
+    #app-shell[data-style="greatball"] #hp-percent-p2 {
+      color: #fef08a;
+      text-shadow: 0 1px 3px rgba(15, 23, 42, 0.95);
+    }
+
+    #app-shell[data-style="greatball"] #card-p1 {
+      border-color: #93c5fd;
+    }
+
+    #app-shell[data-style="greatball"] #ball-decor-great {
+      opacity: 1;
+    }
+
+    /* =====================================================================
+       外觀三：🟡 高級球樣式 (Ultra Ball Style)
+       曜石炭黑球頂 + 標誌性金黃 H 型條紋 + 金框中控鈕 + 珍珠白下身
+       ===================================================================== */
+    #app-shell[data-style="ultraball"] {
+      background: #f8fafc;
+    }
+
+    #app-shell[data-style="ultraball"] #top-style-header {
+      background: linear-gradient(180deg, #09090b 0%, #18181b 100%);
+      border-bottom: 2px solid #facc15;
+    }
+
+    #app-shell[data-style="ultraball"] #panel-p2 {
+      background:
+        radial-gradient(ellipse 90% 60% at 22% 10%, rgba(255, 255, 255, 0.16) 0%, transparent 60%),
+        linear-gradient(180deg, #18181b 0%, #27272a 55%, #09090b 100%);
+    }
+
+    #app-shell[data-style="ultraball"] #btn-reset-all {
+      box-shadow: 0 0 0 2px #facc15, 0 4px 12px rgba(0, 0, 0, 0.5);
+    }
+
+    #app-shell[data-style="ultraball"] #card-p2 {
+      background: rgba(9, 9, 11, 0.44);
+      border-color: rgba(250, 204, 21, 0.88);
+    }
+
+    #app-shell[data-style="ultraball"] #name-p2 {
+      color: #fef08a;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.98);
+    }
+
+    #app-shell[data-style="ultraball"] #hp-current-p2 {
+      color: #fde047;
+      text-shadow: 0 2px 7px rgba(0, 0, 0, 1), 0 0 3px rgba(0, 0, 0, 1);
+    }
+
+    #app-shell[data-style="ultraball"] #hp-slash-p2,
+    #app-shell[data-style="ultraball"] #hp-max-p2 {
+      color: #ffffff;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 1);
+    }
+
+    #app-shell[data-style="ultraball"] #hp-percent-p2 {
+      color: #fde047;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 1);
+    }
+
+    #app-shell[data-style="ultraball"] #card-p1 {
+      border-color: #fde047;
+    }
+
+    #app-shell[data-style="ultraball"] #ball-decor-ultra {
+      opacity: 1;
+    }
+
+    /* =====================================================================
+       外觀四：🟣 大師球樣式 (Master Ball Style)
+       皇室深紫球頂 + 雙側桃紅圓斑 + 白色「M」字徽記 + 紫韻中控鈕
+       ===================================================================== */
+    #app-shell[data-style="masterball"] {
+      background: #faf5ff;
+    }
+
+    #app-shell[data-style="masterball"] #top-style-header {
+      background: linear-gradient(180deg, #4c1d95 0%, #6b21a8 100%);
+      border-bottom: 2px solid #f472b6;
+    }
+
+    #app-shell[data-style="masterball"] #panel-p2 {
+      background:
+        radial-gradient(ellipse 90% 60% at 22% 10%, rgba(255, 255, 255, 0.25) 0%, transparent 60%),
+        linear-gradient(180deg, #6b21a8 0%, #7e22ce 55%, #581c87 100%);
+    }
+
+    #app-shell[data-style="masterball"] #btn-reset-all {
+      box-shadow: 0 0 0 2px rgba(244, 114, 182, 0.92), 0 4px 14px rgba(107, 33, 168, 0.55);
+    }
+
+    #app-shell[data-style="masterball"] #card-p2 {
+      background: rgba(46, 16, 101, 0.36);
+      border-color: rgba(244, 114, 182, 0.88);
+    }
+
+    #app-shell[data-style="masterball"] #name-p2 {
+      color: #ffffff;
+      text-shadow: 0 1px 4px rgba(30, 5, 65, 0.96);
+    }
+
+    #app-shell[data-style="masterball"] #hp-current-p2 {
+      color: #67e8f9;
+      text-shadow: 0 2px 7px rgba(30, 5, 65, 0.98), 0 0 3px rgba(30, 5, 65, 0.96);
+    }
+
+    #app-shell[data-style="masterball"] #hp-slash-p2,
+    #app-shell[data-style="masterball"] #hp-max-p2 {
+      color: #fef08a;
+      text-shadow: 0 2px 6px rgba(30, 5, 65, 0.96);
+    }
+
+    #app-shell[data-style="masterball"] #hp-percent-p2 {
+      color: #fef08a;
+      text-shadow: 0 1px 4px rgba(30, 5, 65, 0.96);
+    }
+
+    #app-shell[data-style="masterball"] #card-p1 {
+      border-color: #d8b4fe;
+    }
+
+    #app-shell[data-style="masterball"] #ball-decor-master {
+      opacity: 1;
+    }
+
+    /* =====================================================================
+       外觀五：🏟️ 寶可夢戰鬥場樣式 (Dynamic Dual-Type Battle Stadium Style)
+       上下半場分別依據 2P（對方）與 1P（我方）屬性顏色即時動態變化
+       ===================================================================== */
+    #app-shell[data-style="stadium"] {
+      --p1-bg-1: #7f1d1d;
+      --p1-bg-2: #b91c1c;
+      --p1-bg-3: #dc2626;
+      --p1-accent: #f87171;
+      --p1-glow: rgba(248, 113, 113, 0.48);
+      --p1-ring: rgba(220, 38, 38, 0.28);
+      --p1-tint: rgba(248, 113, 113, 0.16);
+
+      --p2-bg-1: #064e3b;
+      --p2-bg-2: #047857;
+      --p2-bg-3: #059669;
+      --p2-accent: #34d399;
+      --p2-glow: rgba(52, 211, 153, 0.48);
+      --p2-ring: rgba(16, 185, 129, 0.28);
+      --p2-tint: rgba(52, 211, 153, 0.16);
+
+      background: #0f172a;
+    }
+
+    #app-shell[data-style="stadium"] #top-style-header {
+      background: linear-gradient(90deg, #0f172a 0%, #1e293b 50%, #0f172a 100%);
+      border-bottom: 2px solid var(--p1-accent);
+    }
+
+    #app-shell[data-style="stadium"] #panel-p2 {
+      background:
+        repeating-linear-gradient(
+          0deg,
+          rgba(255, 255, 255, 0.045) 0px,
+          rgba(255, 255, 255, 0.045) 22px,
+          transparent 22px,
+          transparent 44px
+        ),
+        linear-gradient(180deg, var(--p2-bg-1) 0%, var(--p2-bg-2) 60%, var(--p2-bg-3) 100%);
+    }
+
+    #app-shell[data-style="stadium"] #panel-p1 {
+      background:
+        repeating-linear-gradient(
+          0deg,
+          rgba(255, 255, 255, 0.045) 0px,
+          rgba(255, 255, 255, 0.045) 22px,
+          transparent 22px,
+          transparent 44px
+        ),
+        linear-gradient(0deg, var(--p1-bg-1) 0%, var(--p1-bg-2) 60%, var(--p1-bg-3) 100%);
+    }
+
+    #app-shell[data-style="stadium"] #center-divider {
+      background: linear-gradient(90deg, rgba(15, 23, 42, 0.88) 0%, rgba(30, 41, 59, 0.92) 50%, rgba(15, 23, 42, 0.88) 100%);
+      border-color: rgba(255, 255, 255, 0.8);
+      box-shadow: 0 0 18px var(--p1-glow);
+    }
+
+    #app-shell[data-style="stadium"] #card-p2 {
+      background: rgba(255, 255, 255, 0.44);
+      backdrop-filter: blur(5px);
+      -webkit-backdrop-filter: blur(5px);
+      border-color: var(--p2-accent);
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.25), 0 0 0 2px var(--p2-ring);
+    }
+
+    #app-shell[data-style="stadium"] #card-p1 {
+      background: rgba(255, 255, 255, 0.44);
+      backdrop-filter: blur(5px);
+      -webkit-backdrop-filter: blur(5px);
+      border-color: var(--p1-accent);
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.25), 0 0 0 2px var(--p1-ring);
+    }
+
+    #app-shell[data-style="stadium"] #inline-type-bar-p1,
+    #app-shell[data-style="stadium"] #inline-type-bar-p2 {
+      background: rgba(255, 255, 255, 0.36);
+      border-color: rgba(255, 255, 255, 0.55);
+    }
+
+    #app-shell[data-style="stadium"] #name-p1,
+    #app-shell[data-style="stadium"] #name-p2,
+    #app-shell[data-style="stadium"] #hp-current-p1,
+    #app-shell[data-style="stadium"] #hp-current-p2 {
+      color: #0f172a;
+      text-shadow: 0 1px 0 rgba(255, 255, 255, 0.92), 0 0 8px rgba(255, 255, 255, 0.85);
+    }
+
+    #app-shell[data-style="stadium"] #hp-slash-p1,
+    #app-shell[data-style="stadium"] #hp-slash-p2,
+    #app-shell[data-style="stadium"] #hp-max-p1,
+    #app-shell[data-style="stadium"] #hp-max-p2,
+    #app-shell[data-style="stadium"] #hp-percent-p1,
+    #app-shell[data-style="stadium"] #hp-percent-p2 {
+      color: #1e293b;
+      text-shadow: 0 1px 0 rgba(255, 255, 255, 0.92), 0 0 6px rgba(255, 255, 255, 0.82);
+    }
+
+    #app-shell[data-style="stadium"] #stadium-decor {
+      opacity: 1;
+    }
+
+    #stadium-p2-zone {
+      fill: var(--p2-tint, rgba(52, 211, 153, 0.16));
+      transition: fill 0.35s ease;
+    }
+
+    #stadium-p1-zone {
+      fill: var(--p1-tint, rgba(248, 113, 113, 0.16));
+      transition: fill 0.35s ease;
+    }
+
+    /* 手機橫向（高度 <= 540px）自動切換為左右並排一屏模式 */
+    @media (orientation: landscape) and (max-height: 540px) {
+      #battle-stage {
+        flex-direction: row !important;
+      }
+      #center-divider {
+        width: 54px;
+        height: 100%;
+        border-top-width: 0 !important;
+        border-bottom-width: 0 !important;
+        border-left-width: 2px;
+        border-right-width: 2px;
+        padding: 8px 4px !important;
+      }
+      #center-divider-inner {
+        flex-direction: column !important;
+        height: 100%;
+        width: auto !important;
+        justify-content: space-between;
+      }
+      #center-left-group,
+      #center-right-group {
+        flex-direction: column !important;
+      }
+      #center-divider .divider-label {
+        display: none !important;
+      }
+      #btn-reset-all {
+        padding: 6px !important;
+      }
+    }
+
+    /* 經典寶可夢血條外框 */
+    .hp-bar-frame {
+      background: linear-gradient(180deg, #1e293b 0%, #334155 100%);
+      box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.6), 0 2px 0 rgba(255, 255, 255, 0.8);
+    }
+
+    .hp-bar-track {
+      background: #0f172a;
+      box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.8);
+    }
+
+    .hp-bar-fill {
+      transition: width 0.32s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.32s ease;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .hp-bar-fill::after {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 45%;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.45) 0%, rgba(255, 255, 255, 0) 100%);
+      border-radius: 9999px;
+    }
+
+    /* 低血量呼吸警示 */
+    @keyframes lowHpPulse {
+      0%, 100% { box-shadow: 0 0 8px rgba(239, 68, 68, 0.85), inset 0 0 4px rgba(255, 255, 255, 0.4); opacity: 1; }
+      50% { box-shadow: 0 0 18px rgba(239, 68, 68, 1), inset 0 0 8px rgba(255, 255, 255, 0.7); opacity: 0.78; }
+    }
+    .hp-low-pulse {
+      animation: lowHpPulse 0.9s ease-in-out infinite;
+    }
+
+    /* 扣血微幅震動動畫 */
+    @keyframes damageShake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-6px) rotate(-0.5deg); }
+      40% { transform: translateX(6px) rotate(0.5deg); }
+      60% { transform: translateX(-4px); }
+      80% { transform: translateX(4px); }
+    }
+    .animate-damage {
+      animation: damageShake 0.28s ease-in-out;
+    }
+
+    /* 浮動數值動畫 (-10 / +10 / +30) */
+    @keyframes floatDelta {
+      0% { opacity: 1; transform: translate(-50%, 0) scale(0.85); }
+      25% { opacity: 1; transform: translate(-50%, -16px) scale(1.15); }
+      100% { opacity: 0; transform: translate(-50%, -44px) scale(0.95); }
+    }
+    .float-delta {
+      position: absolute;
+      left: 50%;
+      top: 0;
+      pointer-events: none;
+      font-weight: 900;
+      text-shadow: 0 2px 0 #ffffff, 0 -2px 0 #ffffff, 2px 0 0 #ffffff, -2px 0 0 #ffffff, 0 4px 10px rgba(0, 0, 0, 0.2);
+      animation: floatDelta 0.75s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      z-index: 30;
+    }
+
+    /* K.O. 印章動畫 */
+    @keyframes koStamp {
+      0% { opacity: 0; transform: scale(2.2) rotate(-14deg); }
+      60% { opacity: 1; transform: scale(0.92) rotate(-8deg); }
+      100% { opacity: 1; transform: scale(1) rotate(-10deg); }
+    }
+    .animate-ko {
+      animation: koStamp 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+    }
+
+    /* 立體按壓按鈕 */
+    .btn-3d {
+      transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.15s ease;
+    }
+    .btn-3d:active:not(:disabled) {
+      transform: translateY(3px);
+    }
+    .btn-3d-red {
+      box-shadow: 0 5px 0 #b91c1c, 0 8px 14px rgba(185, 28, 28, 0.28);
+    }
+    .btn-3d-red:active:not(:disabled) {
+      box-shadow: 0 2px 0 #b91c1c, 0 3px 6px rgba(185, 28, 28, 0.25);
+    }
+    .btn-3d-green {
+      box-shadow: 0 5px 0 #047857, 0 8px 14px rgba(4, 120, 87, 0.28);
+    }
+    .btn-3d-green:active:not(:disabled) {
+      box-shadow: 0 2px 0 #047857, 0 3px 6px rgba(4, 120, 87, 0.25);
+    }
+
+    /* 自訂捲軸（僅用於 Modal） */
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+
+    /* 屬性相剋提醒光暈 */
+    @keyframes matchupPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.5); }
+      50% { box-shadow: 0 0 0 5px rgba(245, 158, 11, 0); }
+    }
+    .matchup-glow {
+      animation: matchupPulse 1.8s ease-in-out infinite;
+    }
+
+    /* 進化按鈕恆亮發光特效 */
+    .evo-lit-1 {
+      box-shadow: 0 0 10px rgba(245, 158, 11, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+    }
+    .evo-lit-2 {
+      box-shadow: 0 0 12px rgba(168, 85, 247, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+    }
+  </style>
+</head>
+<body class="bg-slate-900 text-slate-800 font-sans overflow-hidden">
+
+  <!-- 主對戰容器：支援 5 種外觀樣式，手機／平板全螢幕一屏免捲動 -->
+  <div id="app-shell" data-style="pokeball" class="relative flex flex-col w-full overflow-hidden">
+
+    <!-- ==================== 頂部 5 種外觀樣式一鍵直達切換列 ==================== -->
+    <header id="top-style-header" class="relative shrink-0 z-30 text-white px-2 sm:px-4 py-1 shadow-md transition-colors duration-300">
+      <div class="w-full max-w-2xl mx-auto flex items-center gap-1.5">
+        <div class="hidden sm:flex items-center gap-1.5 shrink-0 pr-1">
+          <svg class="w-5 h-5 shrink-0 drop-shadow" viewBox="0 0 32 32">
+            <circle cx="16" cy="16" r="14" fill="#ffffff" stroke="#0f172a" stroke-width="2.5" />
+            <path d="M2 16 A14 14 0 0 1 30 16 Z" fill="#ef4444" stroke="#0f172a" stroke-width="2.5" />
+            <line x1="2" y1="16" x2="30" y2="16" stroke="#0f172a" stroke-width="3" />
+            <circle cx="16" cy="16" r="4.5" fill="#ffffff" stroke="#0f172a" stroke-width="2.5" />
+          </svg>
+          <span class="font-display font-bold text-xs tracking-wider text-amber-300 whitespace-nowrap">PLAKORO 雙人</span>
+        </div>
+        <!-- 5 種樣式直接點選按鈕（精靈球／超級球／高級球／大師球／戰鬥場） -->
+        <div id="style-bar" class="flex-1 grid grid-cols-5 gap-1"></div>
+      </div>
+    </header>
+
+    <!-- ==================== 雙人對戰舞台 ==================== -->
+    <div id="battle-stage" class="relative flex-1 min-h-0 flex flex-col overflow-hidden">
+
+      <!-- 戰鬥場模式專用全場地標線 SVG -->
+      <svg id="stadium-decor" class="pointer-events-none absolute inset-0 w-full h-full z-10" preserveAspectRatio="xMidYMid slice" viewBox="0 0 800 1200">
+        <!-- 球場外框線 -->
+        <rect x="26" y="24" width="748" height="1152" rx="28" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="5" />
+        <!-- 上方 2P 半場禁區（隨 2P 屬性變色） -->
+        <rect id="stadium-p2-zone" x="180" y="24" width="440" height="190" rx="14" stroke="rgba(255,255,255,0.26)" stroke-width="4" />
+        <!-- 下方 1P 半場禁區（隨 1P 屬性變色） -->
+        <rect id="stadium-p1-zone" x="180" y="986" width="440" height="190" rx="14" stroke="rgba(255,255,255,0.26)" stroke-width="4" />
+        <!-- 中場精靈球大圓 -->
+        <circle cx="400" cy="600" r="140" fill="none" stroke="rgba(255,255,255,0.24)" stroke-width="6" />
+        <circle cx="400" cy="600" r="44" fill="rgba(255,255,255,0.08)" stroke="rgba(255,255,255,0.28)" stroke-width="5" />
+      </svg>
+
+      <!-- ==================== 2P 面板（上方：四款球體上蓋 / 戰鬥場 2P 半場） ==================== -->
+      <section id="panel-p2" class="relative flex-1 min-h-0 flex flex-col justify-center items-center p-1.5 sm:p-3 overflow-hidden transition-colors duration-300">
+        <!-- 超級球專屬裝飾：兩側經典斜切紅色條紋 -->
+        <svg id="ball-decor-great" class="pointer-events-none absolute inset-0 w-full h-full z-0" preserveAspectRatio="none" viewBox="0 0 800 400">
+          <polygon points="-20,30 195,-15 125,415 -20,415" fill="#ef4444" fill-opacity="0.88" />
+          <polygon points="-20,30 195,-15 182,-15 -20,16" fill="#fca5a5" fill-opacity="0.45" />
+          <polygon points="820,30 605,-15 675,415 820,415" fill="#ef4444" fill-opacity="0.88" />
+          <polygon points="820,30 605,-15 618,-15 820,16" fill="#fca5a5" fill-opacity="0.45" />
+        </svg>
+
+        <!-- 高級球專屬裝飾：標誌性金黃 H 型條紋 -->
+        <svg id="ball-decor-ultra" class="pointer-events-none absolute inset-0 w-full h-full z-0" preserveAspectRatio="none" viewBox="0 0 800 400">
+          <rect x="65" y="0" width="68" height="400" fill="#facc15" fill-opacity="0.86" />
+          <rect x="667" y="0" width="68" height="400" fill="#facc15" fill-opacity="0.86" />
+          <rect x="65" y="0" width="670" height="48" fill="#facc15" fill-opacity="0.86" />
+          <rect x="65" y="0" width="670" height="10" fill="#fef08a" fill-opacity="0.58" />
+        </svg>
+
+        <!-- 大師球專屬裝飾：兩側桃紅圓斑 ＋ 中央經典白色「M」字徽記 -->
+        <svg id="ball-decor-master" class="pointer-events-none absolute inset-0 w-full h-full z-0" preserveAspectRatio="xMidYMid slice" viewBox="0 0 800 400">
+          <ellipse cx="78" cy="105" rx="115" ry="90" transform="rotate(-18 78 105)" fill="#ec4899" fill-opacity="0.86" />
+          <ellipse cx="62" cy="78" rx="60" ry="34" transform="rotate(-18 62 78)" fill="#f9a8d4" fill-opacity="0.35" />
+          <ellipse cx="722" cy="105" rx="115" ry="90" transform="rotate(18 722 105)" fill="#ec4899" fill-opacity="0.86" />
+          <ellipse cx="738" cy="78" rx="60" ry="34" transform="rotate(18 738 78)" fill="#f9a8d4" fill-opacity="0.35" />
+          <text x="400" y="295" text-anchor="middle" font-family="'Chakra Petch', sans-serif" font-weight="900" font-size="260" fill="#ffffff" fill-opacity="0.22" letter-spacing="8">M</text>
+        </svg>
+
+        <!-- 2P 卡片主體（面對面模式時僅翻轉卡片本身，保持球體紋路正向美觀） -->
+        <div id="card-p2" class="relative z-20 w-full max-w-2xl h-full max-h-[410px] backdrop-blur-md rounded-2xl sm:rounded-3xl border-2 border-blue-400/70 shadow-xl p-2 sm:p-3.5 flex flex-col justify-between gap-1 sm:gap-2 overflow-hidden transition-all duration-300">
+          <!-- 頂部列：玩家名稱 + 屬性徽章 + 單獨重置 -->
+          <div class="shrink-0 flex items-center justify-between gap-1.5">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span class="shrink-0 px-1.5 sm:px-2 py-0.5 rounded-lg bg-blue-600 text-white font-display font-bold text-[11px] sm:text-sm tracking-wider shadow-sm">2P</span>
+              <span id="type-badge-p2" class="shrink-0 inline-flex items-center gap-0.5 px-1.5 sm:px-2 py-0.5 rounded-full text-[11px] sm:text-xs font-black shadow-sm border border-white/60"></span>
+              <button type="button" onclick="openSettings('p2')" title="點擊編輯名稱與上限" class="flex items-center gap-1 min-w-0 group text-left">
+                <h2 id="name-p2" class="font-black text-slate-800 text-sm sm:text-xl truncate group-hover:opacity-80 transition-colors">對方</h2>
+                <svg id="edit-icon-p2" class="w-3 h-3 sm:w-3.5 sm:h-3.5 text-slate-500 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                </svg>
+              </button>
+            </div>
+
+            <button type="button" onclick="resetPlayer('p2')" title="重置 2P 血量至上限" class="shrink-0 flex items-center gap-1 px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 active:scale-95 text-blue-700 border border-blue-200 text-[11px] sm:text-xs font-bold transition">
+              <svg class="w-3 h-3 sm:w-3.5 sm:h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+              </svg>
+              <span>重置</span>
+            </button>
+          </div>
+
+          <!-- 2P 操作版面快速屬性按鈕列：手機 6 欄整齊 2 列；平板單列 11 欄 -->
+          <div id="inline-type-bar-p2" class="shrink-0 grid grid-cols-6 sm:grid-cols-11 gap-1 bg-slate-100/90 rounded-xl sm:rounded-2xl p-1 sm:p-1.5 border border-slate-200/80"></div>
+
+          <!-- 2P 進化按鈕與狀態備註列（1階／2階各 +30 目前血量與上限） -->
+          <div class="shrink-0 flex items-center justify-between gap-1.5 px-0.5">
+            <div class="flex items-center gap-1.5">
+              <button id="btn-evo1-p2" type="button" onclick="toggleEvolution('p2', 1)" class="flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-xl border text-[11px] sm:text-xs font-black transition active:scale-95">
+                <span>✨</span><span>1階進化</span><span class="font-display text-[10px] opacity-85">+30</span>
+              </button>
+              <button id="btn-evo2-p2" type="button" onclick="toggleEvolution('p2', 2)" class="flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-xl border text-[11px] sm:text-xs font-black transition active:scale-95">
+                <span>🌟</span><span>2階進化</span><span class="font-display text-[10px] opacity-85">+30</span>
+              </button>
+            </div>
+            <span id="evo-note-p2" class="truncate px-2 py-0.5 rounded-full text-[10px] sm:text-xs font-black border transition">未進化</span>
+          </div>
+
+          <!-- 血量數字 + 內嵌屬性相剋提醒 + 經典寶可夢血條 -->
+          <div class="shrink-0 relative flex flex-col gap-1">
+            <div class="flex items-center justify-between gap-1 px-0.5">
+              <div class="flex items-center gap-1 sm:gap-1.5 min-w-0 flex-wrap">
+                <span id="hp-badge-p2" class="px-1.5 py-0.5 rounded bg-slate-800 text-amber-400 font-display font-bold text-[10px] sm:text-xs tracking-widest shrink-0">HP</span>
+                <span id="hp-percent-p2" class="text-[11px] sm:text-xs font-display font-bold text-slate-500 shrink-0">100%</span>
+                <button type="button" id="matchup-banner-p2" onclick="openTypeChart()" class="hidden truncate max-w-[160px] sm:max-w-none rounded-lg px-1.5 sm:px-2 py-0.5 text-[10px] sm:text-xs font-black border transition active:scale-95"></button>
+              </div>
+              <div class="relative shrink-0 flex items-baseline gap-0.5 sm:gap-1 font-display tabular-nums">
+                <div id="delta-anchor-p2" class="relative">
+                  <span id="hp-current-p2" class="text-2xl sm:text-4xl lg:text-5xl font-bold text-slate-900 tracking-tight leading-none">120</span>
+                </div>
+                <span id="hp-slash-p2" class="text-sm sm:text-xl font-bold text-slate-400">/</span>
+                <span id="hp-max-p2" class="text-base sm:text-2xl font-bold text-slate-500">120</span>
+              </div>
+            </div>
+
+            <!-- 寶可夢立體血條 -->
+            <div class="hp-bar-frame rounded-full p-0.5 sm:p-1">
+              <div class="hp-bar-track w-full h-2.5 sm:h-3.5 rounded-full overflow-hidden p-0.5">
+                <div id="hp-bar-p2" class="hp-bar-fill h-full rounded-full bg-emerald-500" style="width: 100%;"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 異常狀態標記列：固定 5 欄單列不換行 -->
+          <div id="status-bar-p2" class="shrink-0 grid grid-cols-5 gap-1"></div>
+
+          <!-- ±10 大面積觸控按鈕 -->
+          <div class="flex-1 min-h-[36px] max-h-[68px] grid grid-cols-2 gap-2.5 sm:gap-3">
+            <button id="btn-minus-p2" type="button" onclick="changeHp('p2', -10)" class="btn-3d btn-3d-red h-full flex items-center justify-center gap-1 sm:gap-1.5 rounded-xl sm:rounded-2xl bg-gradient-to-b from-red-500 to-red-600 hover:from-red-400 hover:to-red-600 text-white font-display font-bold text-xl sm:text-3xl disabled:opacity-45 disabled:cursor-not-allowed">
+              <span>-10</span>
+              <span class="text-[11px] sm:text-sm font-sans font-bold opacity-90">扣血</span>
+            </button>
+            <button id="btn-plus-p2" type="button" onclick="changeHp('p2', 10)" class="btn-3d btn-3d-green h-full flex items-center justify-center gap-1 sm:gap-1.5 rounded-xl sm:rounded-2xl bg-gradient-to-b from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-600 text-white font-display font-bold text-xl sm:text-3xl disabled:opacity-45 disabled:cursor-not-allowed">
+              <span>+10</span>
+              <span class="text-[11px] sm:text-sm font-sans font-bold opacity-90">回血</span>
+            </button>
+          </div>
+
+          <!-- K.O. 遮罩 -->
+          <div id="ko-overlay-p2" class="hidden absolute inset-0 rounded-2xl sm:rounded-3xl bg-slate-900/55 backdrop-blur-[2px] z-20 flex flex-col items-center justify-center gap-2 pointer-events-none">
+            <div class="animate-ko px-5 py-1.5 rounded-2xl border-4 border-red-500 bg-slate-900/90 text-red-400 font-display font-black text-2xl sm:text-4xl tracking-widest shadow-2xl">
+              戰鬥不能 K.O.
+            </div>
+            <button type="button" onclick="resetPlayer('p2')" class="pointer-events-auto mt-1 px-4 py-1.5 rounded-full bg-white text-slate-900 font-bold text-xs sm:text-sm shadow-lg hover:bg-amber-300 transition active:scale-95">
+              點擊重置 2P 血量
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 中央精靈球控制腰帶 ==================== -->
+      <div id="center-divider" class="relative z-30 shrink-0 bg-slate-900 flex items-center justify-center px-2 py-1 sm:py-1.5 border-y-2 border-slate-700 transition-all duration-300">
+        <div id="center-divider-inner" class="w-full max-w-2xl flex items-center justify-between gap-1 sm:gap-2">
+          <!-- 左側功能群：面對面翻轉 + 復原 + 屬性表/相剋提示 -->
+          <div id="center-left-group" class="flex items-center gap-1 sm:gap-1.5">
+            <button id="btn-flip" type="button" onclick="toggleFlip()" title="面對面翻轉（將 2P 旋轉 180°）" class="flex items-center justify-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 text-xs font-bold transition active:scale-95">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4" />
+              </svg>
+              <span class="divider-label hidden md:inline">面對面</span>
+            </button>
+
+            <button id="btn-undo" type="button" onclick="undoAction()" disabled title="復原上一步" class="flex items-center justify-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 text-xs font-bold transition active:scale-95 disabled:opacity-35 disabled:cursor-not-allowed">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" />
+              </svg>
+              <span class="divider-label hidden md:inline">復原</span>
+            </button>
+
+            <button id="btn-type-chart" type="button" onclick="openTypeChart()" title="查看 11 種屬性相剋表" class="flex items-center justify-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white border border-indigo-400 text-xs font-bold transition active:scale-95">
+              <span id="type-chart-btn-icon">📊</span>
+              <span id="type-chart-btn-text" class="divider-label hidden sm:inline">屬性表</span>
+            </button>
+          </div>
+
+          <!-- 中央精靈球按鈕：全部重置 -->
+          <button id="btn-reset-all" type="button" onclick="resetAll()" title="重置雙方血量至各自上限並清除進化" class="group relative flex items-center justify-center gap-1.5 px-2.5 sm:px-4 py-1 sm:py-1.5 rounded-full bg-gradient-to-b from-white to-slate-200 hover:from-amber-50 hover:to-amber-100 text-slate-900 border-2 border-slate-900 shadow-[0_0_0_2px_#ffffff,0_4px_12px_rgba(0,0,0,0.4)] font-black text-xs sm:text-sm transition active:scale-95">
+            <svg class="w-5 h-5 sm:w-6 sm:h-6 shrink-0 group-hover:rotate-180 transition-transform duration-500" viewBox="0 0 32 32">
+              <circle cx="16" cy="16" r="14" fill="#ffffff" stroke="#0f172a" stroke-width="2.5" />
+              <path d="M2 16 A14 14 0 0 1 30 16 Z" fill="#ef4444" stroke="#0f172a" stroke-width="2.5" />
+              <line x1="2" y1="16" x2="30" y2="16" stroke="#0f172a" stroke-width="3" />
+              <circle cx="16" cy="16" r="4.5" fill="#ffffff" stroke="#0f172a" stroke-width="2.5" />
+              <circle cx="16" cy="16" r="1.8" fill="#cbd5e1" />
+            </svg>
+            <span class="divider-label">全部重置</span>
+          </button>
+
+          <!-- 右側功能群：設定 + 音效 -->
+          <div id="center-right-group" class="flex items-center gap-1 sm:gap-1.5">
+            <button type="button" onclick="openSettings('all')" title="設定雙方血量上限 (0-500) 與外觀" class="flex items-center justify-center gap-1 px-2 sm:px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-900 border border-amber-500 text-xs font-black transition active:scale-95 shadow-sm">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+              </svg>
+              <span class="divider-label hidden sm:inline">設定上限</span>
+            </button>
+
+            <button id="btn-sound" type="button" onclick="toggleSound()" title="切換 8-bit 音效" class="flex items-center justify-center p-1.5 sm:px-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 text-xs font-bold transition active:scale-95">
+              <span id="sound-icon"></span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== 1P 面板（下方：四款球體珍珠白下蓋 / 戰鬥場 1P 半場） ==================== -->
+      <section id="panel-p1" class="relative flex-1 min-h-0 flex flex-col justify-center items-center p-1.5 sm:p-3 overflow-hidden transition-colors duration-300">
+        <!-- 1P 卡片主體 -->
+        <div id="card-p1" class="relative z-20 w-full max-w-2xl h-full max-h-[410px] backdrop-blur-md rounded-2xl sm:rounded-3xl border-2 border-red-400/70 shadow-xl p-2 sm:p-3.5 flex flex-col justify-between gap-1 sm:gap-2 overflow-hidden transition-all duration-300">
+          <!-- 頂部列：玩家名稱 + 屬性徽章 + 單獨重置 -->
+          <div class="shrink-0 flex items-center justify-between gap-1.5">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span class="shrink-0 px-1.5 sm:px-2 py-0.5 rounded-lg bg-red-600 text-white font-display font-bold text-[11px] sm:text-sm tracking-wider shadow-sm">1P</span>
+              <span id="type-badge-p1" class="shrink-0 inline-flex items-center gap-0.5 px-1.5 sm:px-2 py-0.5 rounded-full text-[11px] sm:text-xs font-black shadow-sm border border-white/60"></span>
+              <button type="button" onclick="openSettings('p1')" title="點擊編輯名稱與上限" class="flex items-center gap-1 min-w-0 group text-left">
+                <h2 id="name-p1" class="font-black text-slate-800 text-sm sm:text-xl truncate group-hover:text-red-600 transition-colors">我方</h2>
+                <svg class="w-3 h-3 sm:w-3.5 sm:h-3.5 text-slate-400 group-hover:text-red-500 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                </svg>
+              </button>
+            </div>
+
+            <button type="button" onclick="resetPlayer('p1')" title="重置 1P 血量至上限" class="shrink-0 flex items-center gap-1 px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-xl bg-red-50 hover:bg-red-100 active:scale-95 text-red-700 border border-red-200 text-[11px] sm:text-xs font-bold transition">
+              <svg class="w-3 h-3 sm:w-3.5 sm:h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+              </svg>
+              <span>重置</span>
+            </button>
+          </div>
+
+          <!-- 1P 操作版面快速屬性按鈕列：手機 6 欄整齊 2 列；平板單列 11 欄 -->
+          <div id="inline-type-bar-p1" class="shrink-0 grid grid-cols-6 sm:grid-cols-11 gap-1 bg-slate-100/90 rounded-xl sm:rounded-2xl p-1 sm:p-1.5 border border-slate-200/80"></div>
+
+          <!-- 1P 進化按鈕與狀態備註列（1階／2階各 +30 目前血量與上限） -->
+          <div class="shrink-0 flex items-center justify-between gap-1.5 px-0.5">
+            <div class="flex items-center gap-1.5">
+              <button id="btn-evo1-p1" type="button" onclick="toggleEvolution('p1', 1)" class="flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-xl border text-[11px] sm:text-xs font-black transition active:scale-95">
+                <span>✨</span><span>1階進化</span><span class="font-display text-[10px] opacity-85">+30</span>
+              </button>
+              <button id="btn-evo2-p1" type="button" onclick="toggleEvolution('p1', 2)" class="flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-xl border text-[11px] sm:text-xs font-black transition active:scale-95">
+                <span>🌟</span><span>2階進化</span><span class="font-display text-[10px] opacity-85">+30</span>
+              </button>
+            </div>
+            <span id="evo-note-p1" class="truncate px-2 py-0.5 rounded-full text-[10px] sm:text-xs font-black border transition">未進化</span>
+          </div>
+
+          <!-- 血量數字 + 內嵌屬性相剋提醒 + 經典寶可夢血條 -->
+          <div class="shrink-0 relative flex flex-col gap-1">
+            <div class="flex items-center justify-between gap-1 px-0.5">
+              <div class="flex items-center gap-1 sm:gap-1.5 min-w-0 flex-wrap">
+                <span class="px-1.5 py-0.5 rounded bg-slate-800 text-amber-400 font-display font-bold text-[10px] sm:text-xs tracking-widest shrink-0">HP</span>
+                <span id="hp-percent-p1" class="text-[11px] sm:text-xs font-display font-bold text-slate-500 shrink-0">100%</span>
+                <button type="button" id="matchup-banner-p1" onclick="openTypeChart()" class="hidden truncate max-w-[160px] sm:max-w-none rounded-lg px-1.5 sm:px-2 py-0.5 text-[10px] sm:text-xs font-black border transition active:scale-95"></button>
+              </div>
+              <div class="relative shrink-0 flex items-baseline gap-0.5 sm:gap-1 font-display tabular-nums">
+                <div id="delta-anchor-p1" class="relative">
+                  <span id="hp-current-p1" class="text-2xl sm:text-4xl lg:text-5xl font-bold text-slate-900 tracking-tight leading-none">120</span>
+                </div>
+                <span id="hp-slash-p1" class="text-sm sm:text-xl font-bold text-slate-400">/</span>
+                <span id="hp-max-p1" class="text-base sm:text-2xl font-bold text-slate-500">120</span>
+              </div>
+            </div>
+
+            <!-- 寶可夢立體血條 -->
+            <div class="hp-bar-frame rounded-full p-0.5 sm:p-1">
+              <div class="hp-bar-track w-full h-2.5 sm:h-3.5 rounded-full overflow-hidden p-0.5">
+                <div id="hp-bar-p1" class="hp-bar-fill h-full rounded-full bg-emerald-500" style="width: 100%;"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 異常狀態標記列：固定 5 欄單列不換行 -->
+          <div id="status-bar-p1" class="shrink-0 grid grid-cols-5 gap-1"></div>
+
+          <!-- ±10 大面積觸控按鈕 -->
+          <div class="flex-1 min-h-[36px] max-h-[68px] grid grid-cols-2 gap-2.5 sm:gap-3">
+            <button id="btn-minus-p1" type="button" onclick="changeHp('p1', -10)" class="btn-3d btn-3d-red h-full flex items-center justify-center gap-1 sm:gap-1.5 rounded-xl sm:rounded-2xl bg-gradient-to-b from-red-500 to-red-600 hover:from-red-400 hover:to-red-600 text-white font-display font-bold text-xl sm:text-3xl disabled:opacity-45 disabled:cursor-not-allowed">
+              <span>-10</span>
+              <span class="text-[11px] sm:text-sm font-sans font-bold opacity-90">扣血</span>
+            </button>
+            <button id="btn-plus-p1" type="button" onclick="changeHp('p1', 10)" class="btn-3d btn-3d-green h-full flex items-center justify-center gap-1 sm:gap-1.5 rounded-xl sm:rounded-2xl bg-gradient-to-b from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-600 text-white font-display font-bold text-xl sm:text-3xl disabled:opacity-45 disabled:cursor-not-allowed">
+              <span>+10</span>
+              <span class="text-[11px] sm:text-sm font-sans font-bold opacity-90">回血</span>
+            </button>
+          </div>
+
+          <!-- K.O. 遮罩 -->
+          <div id="ko-overlay-p1" class="hidden absolute inset-0 rounded-2xl sm:rounded-3xl bg-slate-900/55 backdrop-blur-[2px] z-20 flex flex-col items-center justify-center gap-2 pointer-events-none">
+            <div class="animate-ko px-5 py-1.5 rounded-2xl border-4 border-red-500 bg-slate-900/90 text-red-400 font-display font-black text-2xl sm:text-4xl tracking-widest shadow-2xl">
+              戰鬥不能 K.O.
+            </div>
+            <button type="button" onclick="resetPlayer('p1')" class="pointer-events-auto mt-1 px-4 py-1.5 rounded-full bg-white text-slate-900 font-bold text-xs sm:text-sm shadow-lg hover:bg-amber-300 transition active:scale-95">
+              點擊重置 1P 血量
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- ==================== 輕量 Toast 提示 ==================== -->
+  <div id="toast" class="fixed top-12 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-slate-900/95 text-white text-xs sm:text-sm font-bold shadow-xl border border-slate-700 opacity-0 pointer-events-none transition-opacity duration-200 whitespace-nowrap">
+    提示訊息
+  </div>
+
+  <!-- ==================== 11 種屬性相剋對照表 Modal ==================== -->
+  <div id="type-chart-modal" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4" onclick="if(event.target===this) closeTypeChart()">
+    <div class="bg-white w-full max-w-2xl max-h-[90dvh] rounded-3xl shadow-2xl border-2 border-slate-200 flex flex-col overflow-hidden">
+      <div class="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span>📊</span>
+          <h3 class="font-black text-base sm:text-lg tracking-wide">PLAKORO 屬性相剋對照表（11 種）</h3>
+        </div>
+        <button type="button" onclick="closeTypeChart()" class="p-1 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div id="type-chart-current" class="px-4 py-2.5 bg-amber-50 border-b border-amber-200 text-xs sm:text-sm font-bold text-slate-800"></div>
+      <div class="overflow-y-auto custom-scroll p-3 sm:p-4">
+        <table class="w-full text-left border-collapse text-xs sm:text-sm">
+          <thead>
+            <tr class="border-b-2 border-slate-200 text-slate-500">
+              <th class="py-2 px-2 font-black whitespace-nowrap">進攻屬性</th>
+              <th class="py-2 px-2 font-black whitespace-nowrap">主要剋制對象</th>
+              <th class="py-2 px-2 font-black">備註與例外說明</th>
+            </tr>
+          </thead>
+          <tbody id="type-chart-tbody" class="divide-y divide-slate-100"></tbody>
+        </table>
+        <p class="mt-3 text-[11px] leading-relaxed text-slate-500 bg-slate-50 rounded-xl p-2.5 border border-slate-200">
+          註：公開資料列出 10 種屬性含無色共 11 種（火=炎、飛=空），具體名稱與弱點依官方卡表與晶片標示為準。
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 血量與對戰外觀設定 Modal ==================== -->
+  <div id="settings-modal" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4" onclick="if(event.target===this) closeSettings()">
+    <div class="bg-white w-full max-w-lg max-h-[92dvh] rounded-3xl shadow-2xl border-2 border-slate-200 flex flex-col overflow-hidden">
+      <!-- Modal Header -->
+      <div class="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+          <h3 class="font-black text-base sm:text-lg tracking-wide">雙人對戰設定（血量上限 0–500）</h3>
+        </div>
+        <button type="button" onclick="closeSettings()" class="p-1 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="p-4 sm:p-5 overflow-y-auto custom-scroll flex flex-col gap-4">
+        <!-- 外觀樣式選擇（5 種樣式） -->
+        <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 flex flex-col gap-2">
+          <span class="text-xs font-black text-slate-600">控制器外觀風格（5 種樣式）</span>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="opt-style-pokeball" type="button" onclick="selectDraftStyle('pokeball')" class="flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl border-2 text-xs sm:text-sm font-black transition">
+              <span>🔴</span><span>精靈球</span>
+            </button>
+            <button id="opt-style-greatball" type="button" onclick="selectDraftStyle('greatball')" class="flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl border-2 text-xs sm:text-sm font-black transition">
+              <span>🔵</span><span>超級球</span>
+            </button>
+            <button id="opt-style-ultraball" type="button" onclick="selectDraftStyle('ultraball')" class="flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl border-2 text-xs sm:text-sm font-black transition">
+              <span>🟡</span><span>高級球</span>
+            </button>
+            <button id="opt-style-masterball" type="button" onclick="selectDraftStyle('masterball')" class="flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl border-2 text-xs sm:text-sm font-black transition">
+              <span>🟣</span><span>大師球</span>
+            </button>
+            <button id="opt-style-stadium" type="button" onclick="selectDraftStyle('stadium')" class="col-span-2 flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl border-2 text-xs sm:text-sm font-black transition">
+              <span>🏟️</span><span>戰鬥場</span><span class="text-[11px] font-bold opacity-80">（雙半場隨各自屬性顏色變化）</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 統一 / 獨立模式切換 -->
+        <div class="bg-slate-100 p-1 rounded-2xl grid grid-cols-2 gap-1">
+          <button id="tab-unified" type="button" onclick="setHpMode('unified')" class="py-2 rounded-xl text-xs sm:text-sm font-bold transition">雙方統一血量上限</button>
+          <button id="tab-independent" type="button" onclick="setHpMode('independent')" class="py-2 rounded-xl text-xs sm:text-sm font-bold transition">1P / 2P 分別設定</button>
+        </div>
+
+        <!-- 統一血量設定區 -->
+        <div id="section-unified" class="bg-amber-50/70 border border-amber-200 rounded-2xl p-3.5 flex flex-col gap-3">
+          <div class="flex items-center justify-between">
+            <label for="input-unified-hp" class="text-sm font-black text-slate-800">雙方基礎 / 上限 HP</label>
+            <input id="input-unified-hp" type="number" min="0" max="500" step="1" class="w-24 text-center font-display font-bold text-lg px-2 py-1 rounded-xl border-2 border-amber-300 bg-white focus:outline-none focus:border-amber-500" />
+          </div>
+          <input id="slider-unified-hp" type="range" min="0" max="500" step="10" class="w-full accent-amber-500 cursor-pointer" />
+          <div id="presets-unified" class="flex flex-wrap gap-1.5"></div>
+        </div>
+
+        <!-- 1P 設定卡片 -->
+        <div class="bg-red-50/70 border border-red-200 rounded-2xl p-3.5 flex flex-col gap-3">
+          <div class="flex items-center gap-2">
+            <span class="px-2 py-0.5 rounded-lg bg-red-600 text-white font-display font-bold text-xs">1P 我方</span>
+            <input id="input-name-p1" type="text" maxlength="16" placeholder="輸入名稱（預設：我方）" class="flex-1 px-3 py-1.5 rounded-xl border border-red-200 bg-white text-sm font-bold focus:outline-none focus:border-red-500" />
+          </div>
+          <!-- 獨立血量控制 -->
+          <div id="hp-control-p1" class="hidden flex-col gap-2 pt-1 border-t border-red-200/80">
+            <div class="flex items-center justify-between">
+              <label for="input-hp-p1" class="text-xs font-bold text-red-800">1P 血量上限 (0–500)</label>
+              <input id="input-hp-p1" type="number" min="0" max="500" step="1" class="w-20 text-center font-display font-bold text-base px-2 py-1 rounded-xl border-2 border-red-300 bg-white focus:outline-none focus:border-red-500" />
+            </div>
+            <input id="slider-hp-p1" type="range" min="0" max="500" step="10" class="w-full accent-red-500 cursor-pointer" />
+            <div id="presets-p1" class="flex flex-wrap gap-1.5"></div>
+          </div>
+        </div>
+
+        <!-- 2P 設定卡片 -->
+        <div class="bg-blue-50/70 border border-blue-200 rounded-2xl p-3.5 flex flex-col gap-3">
+          <div class="flex items-center gap-2">
+            <span class="px-2 py-0.5 rounded-lg bg-blue-600 text-white font-display font-bold text-xs">2P 對方</span>
+            <input id="input-name-p2" type="text" maxlength="16" placeholder="輸入名稱（預設：對方）" class="flex-1 px-3 py-1.5 rounded-xl border border-blue-200 bg-white text-sm font-bold focus:outline-none focus:border-blue-500" />
+          </div>
+          <!-- 獨立血量控制 -->
+          <div id="hp-control-p2" class="hidden flex-col gap-2 pt-1 border-t border-blue-200/80">
+            <div class="flex items-center justify-between">
+              <label for="input-hp-p2" class="text-xs font-bold text-blue-800">2P 血量上限 (0–500)</label>
+              <input id="input-hp-p2" type="number" min="0" max="500" step="1" class="w-20 text-center font-display font-bold text-base px-2 py-1 rounded-xl border-2 border-blue-300 bg-white focus:outline-none focus:border-blue-500" />
+            </div>
+            <input id="slider-hp-p2" type="range" min="0" max="500" step="10" class="w-full accent-blue-500 cursor-pointer" />
+            <div id="presets-p2" class="flex flex-wrap gap-1.5"></div>
+          </div>
+        </div>
+
+        <!-- 套用同時重置選項 -->
+        <label class="flex items-center gap-2 px-1 cursor-pointer">
+          <input id="chk-reset-on-save" type="checkbox" checked class="w-4 h-4 rounded accent-slate-900" />
+          <span class="text-xs sm:text-sm font-bold text-slate-700">儲存設定時，同步將雙方目前血量重置至新上限（並清除進化）</span>
+        </label>
+      </div>
+
+      <!-- Modal Footer -->
+      <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-2">
+        <button type="button" onclick="copyShareUrl()" title="複製目前血量、外觀與名稱設定的分享網址" class="flex items-center gap-1 px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-bold text-xs sm:text-sm transition active:scale-95">
+          <span>🔗</span>
+          <span>複製分享網址</span>
+        </button>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="closeSettings()" class="px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold text-sm transition">取消</button>
+          <button type="button" onclick="saveSettings()" class="px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-amber-400 font-black text-sm shadow-md transition active:scale-95">儲存設定</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* =========================================================================
+       PLAKORO 寶可夢對戰血量控制器（雙人版：5 種外觀樣式 + 屬性連動戰鬥場）
+       ========================================================================= */
+
+    const STORAGE_KEY = 'plakoro_hp_controller_v5';
+    const HP_PRESETS = [60, 100, 120, 150, 180, 200, 300, 500];
+    const EVO_HP_BONUS = 30;
+
+    // 5 種外觀樣式清單（1.精靈球 2.超級球 3.高級球 4.大師球 5.動態屬性戰鬥場）
+    const STYLE_LIST = [
+      { id: 'pokeball',   label: '精靈球', icon: '🔴', themeColor: '#b91c1c', activeBtn: 'bg-red-50 border-red-500 text-red-700 shadow-sm' },
+      { id: 'greatball',  label: '超級球', icon: '🔵', themeColor: '#1d4ed8', activeBtn: 'bg-blue-50 border-blue-600 text-blue-700 shadow-sm' },
+      { id: 'ultraball',  label: '高級球', icon: '🟡', themeColor: '#18181b', activeBtn: 'bg-amber-50 border-amber-500 text-amber-800 shadow-sm' },
+      { id: 'masterball', label: '大師球', icon: '🟣', themeColor: '#6b21a8', activeBtn: 'bg-purple-50 border-purple-600 text-purple-800 shadow-sm' },
+      { id: 'stadium',    label: '戰鬥場', icon: '🏟️', themeColor: '#064e3b', activeBtn: 'bg-emerald-50 border-emerald-600 text-emerald-800 shadow-sm' },
+    ];
+    const VALID_STYLES = STYLE_LIST.map((s) => s.id);
+
+    // 11 種屬性能量定義（校準雷=黃、鬥=橘、龍=芥末黃、飛=淺藍，含戰鬥場專屬色盤）
+    const POKEMON_TYPES = [
+      {
+        id: 'fire', label: '火', icon: '🔥', bg: 'bg-red-600', text: 'text-white', targets: ['grass', 'metal'],
+        note: '絕大多數草系與鋼系角色弱點為火',
+        stadium: { bg1: '#7f1d1d', bg2: '#b91c1c', bg3: '#dc2626', accent: '#f87171', glow: 'rgba(248,113,113,0.48)', ring: 'rgba(220,38,38,0.28)', tint: 'rgba(248,113,113,0.16)', theme: '#7f1d1d' },
+      },
+      {
+        id: 'water', label: '水', icon: '💧', bg: 'bg-blue-600', text: 'text-white', targets: ['fire'],
+        note: '大多數火系角色弱點為水',
+        stadium: { bg1: '#1e3a8a', bg2: '#1d4ed8', bg3: '#2563eb', accent: '#60a5fa', glow: 'rgba(96,165,250,0.48)', ring: 'rgba(37,99,235,0.28)', tint: 'rgba(96,165,250,0.16)', theme: '#1e3a8a' },
+      },
+      {
+        id: 'lightning', label: '雷', icon: '⚡', bg: 'bg-yellow-400', text: 'text-slate-900', targets: ['water', 'flying'],
+        note: '水系角色弱點多為雷（部分飛行系亦弱雷，少數水系弱點為草）',
+        stadium: { bg1: '#a16207', bg2: '#ca8a04', bg3: '#eab308', accent: '#fef08a', glow: 'rgba(250,204,21,0.58)', ring: 'rgba(234,179,8,0.34)', tint: 'rgba(254,240,138,0.22)', theme: '#a16207' },
+      },
+      {
+        id: 'grass', label: '草', icon: '🌿', bg: 'bg-green-500', text: 'text-white', targets: ['water', 'fighting'],
+        note: '針對地面/岩石系特徵的鬥屬性角色常弱草',
+        stadium: { bg1: '#064e3b', bg2: '#047857', bg3: '#059669', accent: '#34d399', glow: 'rgba(52,211,153,0.48)', ring: 'rgba(16,185,129,0.28)', tint: 'rgba(52,211,153,0.16)', theme: '#064e3b' },
+      },
+      {
+        id: 'psychic', label: '超', icon: '🔮', bg: 'bg-purple-500', text: 'text-white', targets: ['psychic', 'fighting'],
+        note: '早期規則超系常互剋，格鬥/毒系特徵角色弱超',
+        stadium: { bg1: '#4c1d95', bg2: '#6d28d9', bg3: '#7c3aed', accent: '#c084fc', glow: 'rgba(192,132,252,0.5)', ring: 'rgba(139,92,246,0.28)', tint: 'rgba(192,132,252,0.16)', theme: '#4c1d95' },
+      },
+      {
+        id: 'fighting', label: '鬥', icon: '🥊', bg: 'bg-orange-500', text: 'text-white', targets: ['lightning', 'colorless', 'dark'],
+        note: '一般系（無色）與電系角色弱點幾乎都是鬥',
+        stadium: { bg1: '#9a3412', bg2: '#ea580c', bg3: '#f97316', accent: '#fdba74', glow: 'rgba(251,146,60,0.54)', ring: 'rgba(249,115,22,0.32)', tint: 'rgba(253,186,116,0.18)', theme: '#9a3412' },
+      },
+      {
+        id: 'dark', label: '惡', icon: '🌙', bg: 'bg-slate-800', text: 'text-white', targets: ['psychic'],
+        note: '幽靈、超能力特徵的超屬性角色弱惡',
+        stadium: { bg1: '#09090b', bg2: '#18181b', bg3: '#27272a', accent: '#a1a1aa', glow: 'rgba(161,161,170,0.42)', ring: 'rgba(113,113,122,0.32)', tint: 'rgba(161,161,170,0.14)', theme: '#09090b' },
+      },
+      {
+        id: 'metal', label: '鋼', icon: '⚙️', bg: 'bg-slate-500', text: 'text-white', targets: ['colorless'],
+        note: '早期轉為無色屬性的妖精系角色多弱鋼',
+        stadium: { bg1: '#1e293b', bg2: '#475569', bg3: '#64748b', accent: '#cbd5e1', glow: 'rgba(203,213,225,0.45)', ring: 'rgba(148,163,184,0.3)', tint: 'rgba(203,213,225,0.15)', theme: '#1e293b' },
+      },
+      {
+        id: 'dragon', label: '龍', icon: '🐉', bg: 'bg-[#a68b1c]', text: 'text-white', targets: ['dragon'],
+        note: '龍屬性角色基本弱點為龍（部分轉為弱妖精/無色）',
+        stadium: { bg1: '#53470c', bg2: '#7c6b14', bg3: '#9e881b', accent: '#d9c85b', glow: 'rgba(217,200,91,0.5)', ring: 'rgba(166,139,28,0.32)', tint: 'rgba(217,200,91,0.18)', theme: '#53470c' },
+      },
+      {
+        id: 'flying', label: '飛', icon: '🪽', bg: 'bg-sky-300', text: 'text-slate-900', targets: ['grass', 'fighting'],
+        note: '偏飛行系特徵的招式或角色對應關係（部分格鬥/蟲系）',
+        stadium: { bg1: '#0284c7', bg2: '#38bdf8', bg3: '#7dd3fc', accent: '#e0f2fe', glow: 'rgba(125,211,252,0.58)', ring: 'rgba(56,189,248,0.32)', tint: 'rgba(224,242,254,0.22)', theme: '#0284c7' },
+      },
+      {
+        id: 'colorless', label: '無色', icon: '★', bg: 'bg-slate-200', text: 'text-slate-800', targets: [],
+        note: '無統一克制對象，主要作為汎用能量與招式，極少作為角色弱點',
+        stadium: { bg1: '#334155', bg2: '#64748b', bg3: '#94a3b8', accent: '#f8fafc', glow: 'rgba(248,250,252,0.48)', ring: 'rgba(226,232,240,0.3)', tint: 'rgba(248,250,252,0.16)', theme: '#334155' },
+      },
+    ];
+
+    // 5 種異常狀態
+    const STATUS_LIST = [
+      { id: 'poison',    label: '中毒', activeClass: 'bg-purple-600 text-white border-purple-700 shadow-sm' },
+      { id: 'burn',      label: '灼傷', activeClass: 'bg-orange-600 text-white border-orange-700 shadow-sm' },
+      { id: 'paralysis', label: '麻痺', activeClass: 'bg-amber-400 text-slate-900 border-amber-500 shadow-sm' },
+      { id: 'sleep',     label: '睡眠', activeClass: 'bg-sky-500 text-white border-sky-600 shadow-sm' },
+      { id: 'confusion', label: '混亂', activeClass: 'bg-pink-500 text-white border-pink-600 shadow-sm' },
+    ];
+
+    // 預設狀態：1P 我方（火）vs 2P 對方（草），基礎血量 120，預設精靈球樣式
+    const DEFAULT_STATE = {
+      p1: { name: '我方', maxHp: 120, currentHp: 120, type: 'fire', statuses: [], evoStage: 0 },
+      p2: { name: '對方', maxHp: 120, currentHp: 120, type: 'grass', statuses: [], evoStage: 0 },
+      hpMode: 'unified',
+      style: 'pokeball',
+      flipped: false,
+      soundEnabled: true,
+    };
+
+    function getTypeObj(typeId) {
+      return POKEMON_TYPES.find((t) => t.id === typeId) || POKEMON_TYPES[0];
+    }
+
+    function getStyleObj(styleId) {
+      return STYLE_LIST.find((s) => s.id === styleId) || STYLE_LIST[0];
+    }
+
+    function clampHp(val, min, max) {
+      const num = parseInt(val, 10);
+      if (isNaN(num)) return min;
+      return Math.max(min, Math.min(max, num));
+    }
+
+    function getEffectiveMaxHp(p) {
+      const stage = Math.max(0, Math.min(2, parseInt(p.evoStage, 10) || 0));
+      return p.maxHp + stage * EVO_HP_BONUS;
+    }
+
+    let state = loadState();
+    let historyStack = [];
+    let draftSettings = { hpMode: 'unified', style: state.style };
+
+    /* =========================================================================
+       Web Audio API 8-bit 音效引擎（無外部音檔依賴）
+       ========================================================================= */
+    let audioCtx = null;
+
+    function getAudioCtx() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) audioCtx = new AudioContextClass();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+      return audioCtx;
+    }
+
+    function playSfx(type) {
+      if (!state.soundEnabled) return;
+      try {
+        const ctx = getAudioCtx();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+
+        if (type === 'damage') {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(220, now);
+          osc.frequency.exponentialRampToValueAtTime(95, now + 0.14);
+          gain.gain.setValueAtTime(0.14, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.16);
+        } else if (type === 'heal') {
+          [523.25, 659.25, 783.99].forEach((freq, i) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, now + i * 0.055);
+            gain.gain.setValueAtTime(0.12, now + i * 0.055);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.055 + 0.12);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now + i * 0.055);
+            osc.stop(now + i * 0.055 + 0.13);
+          });
+        } else if (type === 'reset') {
+          [440, 554.37, 659.25, 880].forEach((freq, i) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'square';
+            osc.frequency.setValueAtTime(freq, now + i * 0.06);
+            gain.gain.setValueAtTime(0.08, now + i * 0.06);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.06 + 0.14);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now + i * 0.06);
+            osc.stop(now + i * 0.06 + 0.15);
+          });
+        } else if (type === 'ko') {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(300, now);
+          osc.frequency.exponentialRampToValueAtTime(55, now + 0.45);
+          gain.gain.setValueAtTime(0.15, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.5);
+        } else if (type === 'evolve') {
+          [440, 554.37, 659.25, 880, 1108.73].forEach((freq, i) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, now + i * 0.05);
+            gain.gain.setValueAtTime(0.11, now + i * 0.05);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.05 + 0.13);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now + i * 0.05);
+            osc.stop(now + i * 0.05 + 0.14);
+          });
+        } else if (type === 'devolve') {
+          [659.25, 523.25, 392].forEach((freq, i) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, now + i * 0.055);
+            gain.gain.setValueAtTime(0.1, now + i * 0.055);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.055 + 0.12);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now + i * 0.055);
+            osc.stop(now + i * 0.055 + 0.13);
+          });
+        } else if (type === 'click') {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(600, now);
+          gain.gain.setValueAtTime(0.06, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.06);
+        }
+      } catch (e) {
+        // 忽略瀏覽器音訊自動播放限制
+      }
+    }
+
+    /* =========================================================================
+       狀態存取、網址參數支援與復原 (Undo)
+       ========================================================================= */
+    function loadState() {
+      let base = JSON.parse(JSON.stringify(DEFAULT_STATE));
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          base = {
+            p1: { ...DEFAULT_STATE.p1, ...(parsed.p1 || {}) },
+            p2: { ...DEFAULT_STATE.p2, ...(parsed.p2 || {}) },
+            hpMode: parsed.hpMode === 'independent' ? 'independent' : 'unified',
+            style: VALID_STYLES.includes(parsed.style) ? parsed.style : 'pokeball',
+            flipped: Boolean(parsed.flipped),
+            soundEnabled: parsed.soundEnabled !== undefined ? Boolean(parsed.soundEnabled) : true,
+          };
+          base.p1.maxHp = clampHp(base.p1.maxHp, 0, 500);
+          base.p2.maxHp = clampHp(base.p2.maxHp, 0, 500);
+          base.p1.evoStage = Math.max(0, Math.min(2, parseInt(base.p1.evoStage, 10) || 0));
+          base.p2.evoStage = Math.max(0, Math.min(2, parseInt(base.p2.evoStage, 10) || 0));
+          base.p1.currentHp = clampHp(base.p1.currentHp, 0, getEffectiveMaxHp(base.p1));
+          base.p2.currentHp = clampHp(base.p2.currentHp, 0, getEffectiveMaxHp(base.p2));
+          base.p1.statuses = Array.isArray(base.p1.statuses) ? base.p1.statuses : [];
+          base.p2.statuses = Array.isArray(base.p2.statuses) ? base.p2.statuses : [];
+        }
+      } catch (e) {
+        base = JSON.parse(JSON.stringify(DEFAULT_STATE));
+      }
+
+      // 支援透過分享網址帶入預設參數（例如 ?p1=我方&hp1=120&t1=fire&p2=對方&hp2=120&t2=grass&style=stadium）
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const validTypeIds = POKEMON_TYPES.map((t) => t.id);
+        let hasUrlOverride = false;
+
+        if (params.has('hp1')) {
+          const hp1 = clampHp(params.get('hp1'), 0, 500);
+          base.p1.maxHp = hp1;
+          base.p1.currentHp = hp1;
+          base.p1.evoStage = 0;
+          hasUrlOverride = true;
+        }
+        if (params.has('hp2')) {
+          const hp2 = clampHp(params.get('hp2'), 0, 500);
+          base.p2.maxHp = hp2;
+          base.p2.currentHp = hp2;
+          base.p2.evoStage = 0;
+          hasUrlOverride = true;
+        }
+        if (params.get('p1')) {
+          base.p1.name = params.get('p1').slice(0, 16);
+          hasUrlOverride = true;
+        }
+        if (params.get('p2')) {
+          base.p2.name = params.get('p2').slice(0, 16);
+          hasUrlOverride = true;
+        }
+        if (validTypeIds.includes(params.get('t1'))) {
+          base.p1.type = params.get('t1');
+          hasUrlOverride = true;
+        }
+        if (validTypeIds.includes(params.get('t2'))) {
+          base.p2.type = params.get('t2');
+          hasUrlOverride = true;
+        }
+        if (VALID_STYLES.includes(params.get('style'))) {
+          base.style = params.get('style');
+        }
+        if (hasUrlOverride && base.p1.maxHp !== base.p2.maxHp) {
+          base.hpMode = 'independent';
+        }
+      } catch (e) {
+        // 忽略網址參數解析錯誤
+      }
+
+      return base;
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        // 忽略無痕模式儲存限制
+      }
+    }
+
+    function pushHistory() {
+      historyStack.push(JSON.stringify({ p1: state.p1, p2: state.p2 }));
+      if (historyStack.length > 30) historyStack.shift();
+      updateUndoButton();
+    }
+
+    function undoAction() {
+      if (historyStack.length === 0) return;
+      const prev = JSON.parse(historyStack.pop());
+      state.p1 = prev.p1;
+      state.p2 = prev.p2;
+      playSfx('click');
+      saveState();
+      renderAll();
+      showToast('已復原上一步操作');
+    }
+
+    function updateUndoButton() {
+      document.getElementById('btn-undo').disabled = historyStack.length === 0;
+    }
+
+    /* =========================================================================
+       核心對戰操作：±10 血量、1/2階進化、重置、屬性切換、5 種樣式切換
+       ========================================================================= */
+    function changeHp(playerKey, delta) {
+      const p = state[playerKey];
+      const effectiveMax = getEffectiveMaxHp(p);
+      const nextHp = clampHp(p.currentHp + delta, 0, effectiveMax);
+      if (nextHp === p.currentHp) return;
+
+      pushHistory();
+      const actualDelta = nextHp - p.currentHp;
+      p.currentHp = nextHp;
+
+      spawnFloatingDelta(playerKey, actualDelta);
+      if (actualDelta < 0) {
+        triggerDamageShake(playerKey);
+        playSfx(nextHp === 0 ? 'ko' : 'damage');
+      } else {
+        playSfx('heal');
+      }
+
+      saveState();
+      renderPlayer(playerKey);
+    }
+
+    // 1階 / 2階進化切換：每階上升 30 目前血量與上限；再點一次退回並扣回血量
+    function toggleEvolution(playerKey, clickedStage) {
+      const p = state[playerKey];
+      const currentStage = Math.max(0, Math.min(2, parseInt(p.evoStage, 10) || 0));
+      let nextStage = currentStage;
+
+      if (clickedStage === 1) {
+        nextStage = currentStage === 0 ? 1 : 0;
+      } else if (clickedStage === 2) {
+        nextStage = currentStage === 2 ? 1 : 2;
+      }
+
+      if (nextStage === currentStage) return;
+
+      pushHistory();
+      const stageDiff = nextStage - currentStage;
+      const hpDelta = stageDiff * EVO_HP_BONUS;
+
+      p.evoStage = nextStage;
+      const newEffectiveMax = getEffectiveMaxHp(p);
+      const prevHp = p.currentHp;
+      p.currentHp = clampHp(p.currentHp + hpDelta, 0, newEffectiveMax);
+      const actualDelta = p.currentHp - prevHp;
+
+      if (actualDelta !== 0) {
+        spawnFloatingDelta(playerKey, actualDelta);
+      }
+
+      playSfx(stageDiff > 0 ? 'evolve' : 'devolve');
+      saveState();
+      renderPlayer(playerKey);
+
+      const label = p.name || (playerKey === 'p1' ? '我方' : '對方');
+      if (nextStage === 1) {
+        showToast(`${label}：✨ 目前為1階進化（上限 ${newEffectiveMax}）`);
+      } else if (nextStage === 2) {
+        showToast(`${label}：🌟 目前為2階進化（上限 ${newEffectiveMax}）`);
+      } else {
+        showToast(`${label}：已取消進化（回復基礎上限 ${newEffectiveMax}）`);
+      }
+    }
+
+    function resetPlayer(playerKey) {
+      const p = state[playerKey];
+      pushHistory();
+      p.evoStage = 0;
+      p.currentHp = p.maxHp;
+      p.statuses = [];
+      playSfx('reset');
+      saveState();
+      renderPlayer(playerKey);
+      showToast(`${playerKey === 'p1' ? '1P' : '2P'} 已重置至 ${p.maxHp} HP（進化已重置）`);
+    }
+
+    function resetAll() {
+      pushHistory();
+      state.p1.evoStage = 0;
+      state.p1.currentHp = state.p1.maxHp;
+      state.p1.statuses = [];
+      state.p2.evoStage = 0;
+      state.p2.currentHp = state.p2.maxHp;
+      state.p2.statuses = [];
+      playSfx('reset');
+      saveState();
+      renderAll();
+      showToast(`雙方血量與進化已重置（1P: ${state.p1.maxHp} / 2P: ${state.p2.maxHp}）`);
+    }
+
+    function toggleStatus(playerKey, statusId) {
+      const p = state[playerKey];
+      pushHistory();
+      const idx = p.statuses.indexOf(statusId);
+      if (idx >= 0) {
+        p.statuses.splice(idx, 1);
+      } else {
+        p.statuses.push(statusId);
+      }
+      playSfx('click');
+      saveState();
+      renderPlayer(playerKey);
+    }
+
+    function setPlayerType(playerKey, typeId) {
+      if (state[playerKey].type === typeId) return;
+      pushHistory();
+      state[playerKey].type = typeId;
+      playSfx('click');
+      saveState();
+      renderAll();
+      const t = getTypeObj(typeId);
+      const label = state[playerKey].name || (playerKey === 'p1' ? '我方' : '對方');
+      const extra = state.style === 'stadium' ? '（場地配色已同步切換）' : '';
+      showToast(`${label} 已切換為 ${t.icon}${t.label} 屬性${extra}`);
+    }
+
+    // 一鍵直達切換 5 種外觀樣式（精靈球 / 超級球 / 高級球 / 大師球 / 戰鬥場）
+    function setStyle(styleId) {
+      if (!VALID_STYLES.includes(styleId) || state.style === styleId) return;
+      state.style = styleId;
+      playSfx('click');
+      saveState();
+      renderStyle();
+      const st = getStyleObj(state.style);
+      if (state.style === 'stadium') {
+        const t1 = getTypeObj(state.p1.type);
+        const t2 = getTypeObj(state.p2.type);
+        showToast(`已切換為 ${st.icon} ${st.label}（1P${t1.label} vs 2P${t2.label} 場地）`);
+      } else {
+        showToast(`已切換為 ${st.icon} ${st.label}樣式`);
+      }
+    }
+
+    function toggleFlip() {
+      state.flipped = !state.flipped;
+      playSfx('click');
+      saveState();
+      renderFlip();
+      showToast(state.flipped ? '已開啟面對面模式（2P 旋轉 180°）' : '已關閉面對面模式');
+    }
+
+    function toggleSound() {
+      state.soundEnabled = !state.soundEnabled;
+      if (state.soundEnabled) playSfx('click');
+      saveState();
+      renderSoundIcon();
+      showToast(state.soundEnabled ? '已開啟 8-bit 音效' : '已靜音');
+    }
+
+    /* =========================================================================
+       動畫特效與 Toast
+       ========================================================================= */
+    function spawnFloatingDelta(playerKey, delta) {
+      const anchor = document.getElementById(`delta-anchor-${playerKey}`);
+      const el = document.createElement('span');
+      el.className = `float-delta font-display text-2xl sm:text-3xl ${delta < 0 ? 'text-red-600' : 'text-emerald-600'}`;
+      el.textContent = delta > 0 ? `+${delta}` : `${delta}`;
+      anchor.appendChild(el);
+      setTimeout(() => el.remove(), 780);
+    }
+
+    function triggerDamageShake(playerKey) {
+      const card = document.getElementById(`card-${playerKey}`);
+      card.classList.remove('animate-damage');
+      void card.offsetWidth;
+      card.classList.add('animate-damage');
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('opacity-0');
+      el.classList.add('opacity-100');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.remove('opacity-100');
+        el.classList.add('opacity-0');
+      }, 1800);
+    }
+
+    /* =========================================================================
+       畫面渲染
+       ========================================================================= */
+    function renderStyle() {
+      const shell = document.getElementById('app-shell');
+      const styleObj = getStyleObj(state.style);
+      shell.setAttribute('data-style', styleObj.id);
+
+      const themeMeta = document.querySelector('meta[name="theme-color"]');
+
+      // 渲染頂部 5 種外觀樣式一鍵切換按鈕列
+      const styleBar = document.getElementById('style-bar');
+      if (styleBar) {
+        styleBar.innerHTML = STYLE_LIST.map((st) => {
+          const isActive = st.id === styleObj.id;
+          const cls = isActive
+            ? 'bg-white text-slate-900 border-white shadow-md font-black'
+            : 'bg-black/25 hover:bg-black/40 text-white/90 border-white/20 font-bold';
+          return `<button type="button" onclick="setStyle('${st.id}')" title="切換為 ${st.label} 樣式" class="w-full flex items-center justify-center gap-0.5 sm:gap-1 py-1 px-0.5 sm:px-2 rounded-xl border text-[10px] sm:text-xs leading-tight whitespace-nowrap transition active:scale-95 ${cls}"><span>${st.icon}</span><span>${st.label}</span></button>`;
+        }).join('');
+      }
+
+      if (styleObj.id === 'stadium') {
+        // 雙人戰鬥場：1P 下半場隨 1P 屬性變色，2P 上半場隨 2P 屬性變色
+        const pal1 = getTypeObj(state.p1.type).stadium;
+        const pal2 = getTypeObj(state.p2.type).stadium;
+
+        shell.style.setProperty('--p1-bg-1', pal1.bg1);
+        shell.style.setProperty('--p1-bg-2', pal1.bg2);
+        shell.style.setProperty('--p1-bg-3', pal1.bg3);
+        shell.style.setProperty('--p1-accent', pal1.accent);
+        shell.style.setProperty('--p1-glow', pal1.glow);
+        shell.style.setProperty('--p1-ring', pal1.ring);
+        shell.style.setProperty('--p1-tint', pal1.tint);
+
+        shell.style.setProperty('--p2-bg-1', pal2.bg1);
+        shell.style.setProperty('--p2-bg-2', pal2.bg2);
+        shell.style.setProperty('--p2-bg-3', pal2.bg3);
+        shell.style.setProperty('--p2-accent', pal2.accent);
+        shell.style.setProperty('--p2-glow', pal2.glow);
+        shell.style.setProperty('--p2-ring', pal2.ring);
+        shell.style.setProperty('--p2-tint', pal2.tint);
+
+        if (themeMeta) themeMeta.setAttribute('content', pal1.theme);
+      } else {
+        if (themeMeta) themeMeta.setAttribute('content', styleObj.themeColor);
+      }
+    }
+
+    function renderPlayer(playerKey) {
+      const p = state[playerKey];
+      const evoStage = Math.max(0, Math.min(2, parseInt(p.evoStage, 10) || 0));
+      const effectiveMax = getEffectiveMaxHp(p);
+      const pct = effectiveMax > 0 ? Math.round((p.currentHp / effectiveMax) * 100) : 0;
+
+      // 名稱與屬性徽章
+      document.getElementById(`name-${playerKey}`).textContent = p.name || (playerKey === 'p1' ? '我方' : '對方');
+      const typeObj = getTypeObj(p.type);
+      const badgeEl = document.getElementById(`type-badge-${playerKey}`);
+      badgeEl.className = `shrink-0 inline-flex items-center gap-0.5 px-1.5 sm:px-2 py-0.5 rounded-full text-[11px] sm:text-xs font-black shadow-sm border border-white/60 ${typeObj.bg} ${typeObj.text}`;
+      badgeEl.innerHTML = `<span>${typeObj.icon}</span><span>${typeObj.label}</span>`;
+      badgeEl.title = `${typeObj.label}屬性`;
+
+      // 主操作版面 11 種屬性快速選取按鈕（手機 6 欄整齊 2 列＋第 12 格為屬性表捷徑；平板單列 11 欄）
+      const inlineTypeBar = document.getElementById(`inline-type-bar-${playerKey}`);
+      const typeButtonsHtml = POKEMON_TYPES.map((t) => {
+        const isSelected = t.id === p.type;
+        const btnCls = isSelected
+          ? `${t.bg} ${t.text} ring-2 ring-slate-900 shadow-sm z-10`
+          : 'bg-white/95 text-slate-600 border border-slate-200 hover:bg-slate-100 hover:text-slate-900';
+        return `<button type="button" onclick="setPlayerType('${playerKey}', '${t.id}')" title="切換為 ${t.label} 屬性" class="w-full flex items-center justify-center gap-0.5 py-0.5 sm:py-1 px-0.5 rounded-lg text-[10px] sm:text-xs font-black leading-tight whitespace-nowrap transition active:scale-95 ${btnCls}"><span>${t.icon}</span><span>${t.label}</span></button>`;
+      }).join('');
+      const chartSlotHtml = `<button type="button" onclick="openTypeChart()" title="查看屬性相剋表" class="sm:hidden w-full flex items-center justify-center gap-0.5 py-0.5 px-0.5 rounded-lg text-[10px] font-black leading-tight whitespace-nowrap bg-indigo-100 text-indigo-700 border border-indigo-200 active:scale-95"><span>📊</span><span>表</span></button>`;
+      inlineTypeBar.innerHTML = typeButtonsHtml + chartSlotHtml;
+
+      // 1階 / 2階進化按鈕恆亮狀態與備註文字
+      const btnEvo1 = document.getElementById(`btn-evo1-${playerKey}`);
+      const btnEvo2 = document.getElementById(`btn-evo2-${playerKey}`);
+      const evoNote = document.getElementById(`evo-note-${playerKey}`);
+
+      const evoIdleCls = 'flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-xl border text-[11px] sm:text-xs font-black transition active:scale-95 bg-white/95 text-slate-500 border-slate-300 hover:bg-slate-100 hover:text-slate-800';
+      const evo1LitCls = 'flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-xl border text-[11px] sm:text-xs font-black transition active:scale-95 bg-gradient-to-r from-amber-400 to-orange-500 text-white border-amber-500 evo-lit-1';
+      const evo2LitCls = 'flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-xl border text-[11px] sm:text-xs font-black transition active:scale-95 bg-gradient-to-r from-fuchsia-500 to-purple-600 text-white border-purple-500 evo-lit-2';
+
+      btnEvo1.className = evoStage >= 1 ? evo1LitCls : evoIdleCls;
+      btnEvo2.className = evoStage >= 2 ? evo2LitCls : evoIdleCls;
+
+      if (evoStage === 1) {
+        evoNote.className = 'truncate px-2 py-0.5 rounded-full text-[10px] sm:text-xs font-black border bg-amber-100 border-amber-400 text-amber-900 shadow-sm';
+        evoNote.textContent = '✨ 目前為1階進化';
+      } else if (evoStage === 2) {
+        evoNote.className = 'truncate px-2 py-0.5 rounded-full text-[10px] sm:text-xs font-black border bg-purple-100 border-purple-400 text-purple-900 shadow-sm';
+        evoNote.textContent = '🌟 目前為2階進化';
+      } else {
+        evoNote.className = 'truncate px-2 py-0.5 rounded-full text-[10px] sm:text-xs font-bold border bg-white/90 border-slate-200 text-slate-500';
+        evoNote.textContent = '未進化';
+      }
+
+      // 血量數字與百分比
+      document.getElementById(`hp-current-${playerKey}`).textContent = p.currentHp;
+      document.getElementById(`hp-max-${playerKey}`).textContent = effectiveMax;
+      document.getElementById(`hp-percent-${playerKey}`).textContent = `${pct}%`;
+
+      // 血條寬度與顏色
+      const bar = document.getElementById(`hp-bar-${playerKey}`);
+      bar.style.width = `${pct}%`;
+      bar.classList.remove('bg-emerald-500', 'bg-amber-400', 'bg-red-500', 'hp-low-pulse');
+      if (pct > 50) {
+        bar.classList.add('bg-emerald-500');
+      } else if (pct > 20) {
+        bar.classList.add('bg-amber-400');
+      } else {
+        bar.classList.add('bg-red-500');
+        if (p.currentHp > 0) bar.classList.add('hp-low-pulse');
+      }
+
+      // 扣血 / 回血按鈕邊界狀態
+      document.getElementById(`btn-minus-${playerKey}`).disabled = p.currentHp <= 0;
+      document.getElementById(`btn-plus-${playerKey}`).disabled = p.currentHp >= effectiveMax;
+
+      // K.O. 遮罩
+      const koOverlay = document.getElementById(`ko-overlay-${playerKey}`);
+      if (p.currentHp <= 0 && effectiveMax > 0) {
+        koOverlay.classList.remove('hidden');
+      } else {
+        koOverlay.classList.add('hidden');
+      }
+
+      // 異常狀態標籤（5 欄等寬單列）
+      const statusBar = document.getElementById(`status-bar-${playerKey}`);
+      statusBar.innerHTML = STATUS_LIST.map((st) => {
+        const active = p.statuses.includes(st.id);
+        const cls = active
+          ? st.activeClass
+          : 'bg-slate-100/90 text-slate-500 border-slate-200 hover:bg-slate-200/80';
+        return `<button type="button" onclick="toggleStatus('${playerKey}', '${st.id}')" class="w-full py-0.5 sm:py-1 rounded-full border text-[11px] sm:text-xs font-bold whitespace-nowrap transition active:scale-95 ${cls}">${st.label}</button>`;
+      }).join('');
+    }
+
+    // 渲染雙方即時「屬性相剋」提醒
+    function renderMatchup() {
+      const t1 = getTypeObj(state.p1.type);
+      const t2 = getTypeObj(state.p2.type);
+      const p1CountersP2 = t1.targets.includes(t2.id);
+      const p2CountersP1 = t2.targets.includes(t1.id);
+
+      const banner1 = document.getElementById('matchup-banner-p1');
+      const banner2 = document.getElementById('matchup-banner-p2');
+      const chartBtn = document.getElementById('btn-type-chart');
+      const chartIcon = document.getElementById('type-chart-btn-icon');
+      const chartText = document.getElementById('type-chart-btn-text');
+
+      banner1.className = 'hidden';
+      banner2.className = 'hidden';
+      chartBtn.className = 'flex items-center justify-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white border border-indigo-400 text-xs font-bold transition active:scale-95';
+      chartIcon.textContent = '📊';
+      chartText.textContent = '屬性表';
+
+      const pillBase = 'truncate max-w-[165px] sm:max-w-none rounded-lg px-1.5 sm:px-2 py-0.5 text-[10px] sm:text-xs font-black border transition active:scale-95';
+
+      if (p1CountersP2 && p2CountersP1) {
+        banner1.className = `${pillBase} bg-amber-100 border-amber-400 text-amber-900 matchup-glow`;
+        banner2.className = `${pillBase} bg-amber-100 border-amber-400 text-amber-900 matchup-glow`;
+        banner1.textContent = `⚡屬性相剋(${t1.label}互剋)`;
+        banner2.textContent = `⚡屬性相剋(${t2.label}互剋)`;
+        banner1.title = `${t1.note}（點擊看屬性表）`;
+        banner2.title = `${t2.note}（點擊看屬性表）`;
+        chartBtn.className = 'flex items-center justify-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-900 border border-amber-500 text-xs font-black transition active:scale-95 matchup-glow';
+        chartIcon.textContent = '⚡';
+        chartText.textContent = '屬性相剋';
+      } else if (p1CountersP2) {
+        banner1.className = `${pillBase} bg-amber-100 border-amber-400 text-amber-900 matchup-glow`;
+        banner1.textContent = `⚡屬性相剋(${t1.label}剋${t2.label})`;
+        banner1.title = `${t1.note}（點擊看屬性表）`;
+        banner2.className = `${pillBase} bg-rose-100 border-rose-300 text-rose-800`;
+        banner2.textContent = `⚠️屬性相剋(弱${t1.label})`;
+        banner2.title = `弱點為 ${t1.label} 屬性（點擊看屬性表）`;
+        chartBtn.className = 'flex items-center justify-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-900 border border-amber-500 text-xs font-black transition active:scale-95 matchup-glow';
+        chartIcon.textContent = '⚡';
+        chartText.textContent = '屬性相剋';
+      } else if (p2CountersP1) {
+        banner2.className = `${pillBase} bg-amber-100 border-amber-400 text-amber-900 matchup-glow`;
+        banner2.textContent = `⚡屬性相剋(${t2.label}剋${t1.label})`;
+        banner2.title = `${t2.note}（點擊看屬性表）`;
+        banner1.className = `${pillBase} bg-rose-100 border-rose-300 text-rose-800`;
+        banner1.textContent = `⚠️屬性相剋(弱${t2.label})`;
+        banner1.title = `弱點為 ${t2.label} 屬性（點擊看屬性表）`;
+        chartBtn.className = 'flex items-center justify-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-900 border border-amber-500 text-xs font-black transition active:scale-95 matchup-glow';
+        chartIcon.textContent = '⚡';
+        chartText.textContent = '屬性相剋';
+      }
+    }
+
+    function renderFlip() {
+      const p2Card = document.getElementById('card-p2');
+      const flipBtn = document.getElementById('btn-flip');
+      if (state.flipped) {
+        p2Card.classList.add('rotate-180');
+        flipBtn.classList.remove('bg-slate-800', 'text-slate-200', 'border-slate-600');
+        flipBtn.classList.add('bg-sky-500', 'text-white', 'border-sky-400');
+      } else {
+        p2Card.classList.remove('rotate-180');
+        flipBtn.classList.add('bg-slate-800', 'text-slate-200', 'border-slate-600');
+        flipBtn.classList.remove('bg-sky-500', 'text-white', 'border-sky-400');
+      }
+    }
+
+    function renderSoundIcon() {
+      const icon = document.getElementById('sound-icon');
+      if (!icon) return;
+      if (state.soundEnabled) {
+        icon.innerHTML = `<svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" /></svg>`;
+      } else {
+        icon.innerHTML = `<svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" /><path stroke-linecap="round" stroke-linejoin="round" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" /></svg>`;
+      }
+    }
+
+    function renderAll() {
+      renderPlayer('p1');
+      renderPlayer('p2');
+      renderStyle();
+      renderMatchup();
+      renderFlip();
+      renderSoundIcon();
+      updateUndoButton();
+    }
+
+    /* =========================================================================
+       完整屬性表 Modal
+       ========================================================================= */
+    function openTypeChart() {
+      playSfx('click');
+      const t1 = getTypeObj(state.p1.type);
+      const t2 = getTypeObj(state.p2.type);
+      const p1Hit = t1.targets.includes(t2.id);
+      const p2Hit = t2.targets.includes(t1.id);
+
+      let summary = `目前對戰：1P ${t1.icon}${t1.label} vs 2P ${t2.icon}${t2.label} — `;
+      if (p1Hit && p2Hit) summary += `⚡ 雙方屬性相剋（互剋）｜${t1.note}`;
+      else if (p1Hit) summary += `⚡ 屬性相剋！1P ${t1.label} 剋制 2P ${t2.label}｜${t1.note}`;
+      else if (p2Hit) summary += `⚡ 屬性相剋！2P ${t2.label} 剋制 1P ${t1.label}｜${t2.note}`;
+      else summary += '目前無屬性相剋';
+      document.getElementById('type-chart-current').textContent = summary;
+
+      document.getElementById('type-chart-tbody').innerHTML = POKEMON_TYPES.map((t) => {
+        const isCurrent = t.id === t1.id || t.id === t2.id;
+        const rowCls = isCurrent ? 'bg-amber-50/90' : '';
+        const targetBadges = t.targets.length
+          ? t.targets.map((tid) => {
+              const tt = getTypeObj(tid);
+              return `<span class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[11px] font-black mr-1 mb-1 ${tt.bg} ${tt.text}">${tt.icon}${tt.label}</span>`;
+            }).join('')
+          : '<span class="text-slate-400 font-bold text-xs">無統一克制對象</span>';
+        return `<tr class="${rowCls}">
+          <td class="py-2 px-2 whitespace-nowrap"><span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-black ${t.bg} ${t.text}">${t.icon}${t.label}</span></td>
+          <td class="py-2 px-2">${targetBadges}</td>
+          <td class="py-2 px-2 text-slate-600 font-medium">${t.note}</td>
+        </tr>`;
+      }).join('');
+
+      document.getElementById('type-chart-modal').classList.remove('hidden');
+    }
+
+    function closeTypeChart() {
+      document.getElementById('type-chart-modal').classList.add('hidden');
+    }
+
+    /* =========================================================================
+       設定視窗 (Modal) 與分享連結
+       ========================================================================= */
+    function renderPresetButtons(target, activeVal) {
+      const container = document.getElementById(`presets-${target}`);
+      const numVal = parseInt(activeVal, 10);
+      const activeStyle = target === 'unified'
+        ? 'bg-amber-400 border-amber-500 text-slate-900 shadow-sm'
+        : target === 'p1'
+          ? 'bg-red-500 border-red-600 text-white shadow-sm'
+          : 'bg-blue-500 border-blue-600 text-white shadow-sm';
+      const idleStyle = target === 'unified'
+        ? 'bg-white border-amber-300 text-slate-700 hover:bg-amber-100'
+        : target === 'p1'
+          ? 'bg-white border-red-200 text-slate-700 hover:bg-red-100'
+          : 'bg-white border-blue-200 text-slate-700 hover:bg-blue-100';
+
+      container.innerHTML = HP_PRESETS.map((val) => {
+        const cls = val === numVal ? activeStyle : idleStyle;
+        return `<button type="button" onclick="applyPreset('${target}', ${val})" class="px-2.5 py-1 rounded-lg border text-xs font-display font-bold transition ${cls}">${val}</button>`;
+      }).join('');
+    }
+
+    function renderDraftStyleOptions() {
+      const idleCls = 'bg-white border-slate-200 text-slate-500 hover:bg-slate-100';
+      STYLE_LIST.forEach((st) => {
+        const btn = document.getElementById(`opt-style-${st.id}`);
+        if (!btn) return;
+        const isSelected = draftSettings.style === st.id;
+        const layoutCls = st.id === 'stadium'
+          ? 'col-span-2 flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl border-2 text-xs sm:text-sm transition'
+          : 'flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl border-2 text-xs sm:text-sm transition';
+        btn.className = `${layoutCls} ${isSelected ? `${st.activeBtn} font-black` : `${idleCls} font-bold`}`;
+      });
+    }
+
+    function selectDraftStyle(styleName) {
+      draftSettings.style = VALID_STYLES.includes(styleName) ? styleName : 'pokeball';
+      renderDraftStyleOptions();
+    }
+
+    function openSettings(focusTarget) {
+      playSfx('click');
+      draftSettings = {
+        hpMode: state.hpMode,
+        style: state.style,
+      };
+      renderDraftStyleOptions();
+
+      document.getElementById('input-name-p1').value = state.p1.name;
+      document.getElementById('input-name-p2').value = state.p2.name;
+
+      document.getElementById('input-unified-hp').value = state.p1.maxHp;
+      document.getElementById('slider-unified-hp').value = Math.round(state.p1.maxHp / 10) * 10;
+
+      document.getElementById('input-hp-p1').value = state.p1.maxHp;
+      document.getElementById('slider-hp-p1').value = Math.round(state.p1.maxHp / 10) * 10;
+
+      document.getElementById('input-hp-p2').value = state.p2.maxHp;
+      document.getElementById('slider-hp-p2').value = Math.round(state.p2.maxHp / 10) * 10;
+
+      renderPresetButtons('unified', state.p1.maxHp);
+      renderPresetButtons('p1', state.p1.maxHp);
+      renderPresetButtons('p2', state.p2.maxHp);
+
+      setHpMode(draftSettings.hpMode);
+
+      document.getElementById('settings-modal').classList.remove('hidden');
+
+      if (focusTarget === 'p1') {
+        document.getElementById('input-name-p1').focus();
+      } else if (focusTarget === 'p2') {
+        document.getElementById('input-name-p2').focus();
+      }
+    }
+
+    function closeSettings() {
+      document.getElementById('settings-modal').classList.add('hidden');
+    }
+
+    function setHpMode(mode) {
+      draftSettings.hpMode = mode;
+      const tabUnified = document.getElementById('tab-unified');
+      const tabIndep = document.getElementById('tab-independent');
+      const secUnified = document.getElementById('section-unified');
+      const ctrlP1 = document.getElementById('hp-control-p1');
+      const ctrlP2 = document.getElementById('hp-control-p2');
+
+      if (mode === 'unified') {
+        tabUnified.className = 'py-2 rounded-xl text-xs sm:text-sm font-black bg-white text-slate-900 shadow-sm transition';
+        tabIndep.className = 'py-2 rounded-xl text-xs sm:text-sm font-bold text-slate-500 hover:text-slate-700 transition';
+        secUnified.classList.remove('hidden');
+        ctrlP1.classList.add('hidden');
+        ctrlP1.classList.remove('flex');
+        ctrlP2.classList.add('hidden');
+        ctrlP2.classList.remove('flex');
+      } else {
+        tabIndep.className = 'py-2 rounded-xl text-xs sm:text-sm font-black bg-white text-slate-900 shadow-sm transition';
+        tabUnified.className = 'py-2 rounded-xl text-xs sm:text-sm font-bold text-slate-500 hover:text-slate-700 transition';
+        secUnified.classList.add('hidden');
+        ctrlP1.classList.remove('hidden');
+        ctrlP1.classList.add('flex');
+        ctrlP2.classList.remove('hidden');
+        ctrlP2.classList.add('flex');
+      }
+    }
+
+    function applyPreset(target, val) {
+      if (target === 'unified') {
+        document.getElementById('input-unified-hp').value = val;
+        document.getElementById('slider-unified-hp').value = val;
+      } else if (target === 'p1') {
+        document.getElementById('input-hp-p1').value = val;
+        document.getElementById('slider-hp-p1').value = val;
+      } else if (target === 'p2') {
+        document.getElementById('input-hp-p2').value = val;
+        document.getElementById('slider-hp-p2').value = val;
+      }
+      renderPresetButtons(target, val);
+    }
+
+    function bindSliderSync(inputId, sliderId, target) {
+      const inp = document.getElementById(inputId);
+      const sld = document.getElementById(sliderId);
+      sld.addEventListener('input', () => {
+        inp.value = sld.value;
+        renderPresetButtons(target, sld.value);
+      });
+      inp.addEventListener('input', () => {
+        const v = clampHp(inp.value, 0, 500);
+        sld.value = Math.round(v / 10) * 10;
+        renderPresetButtons(target, v);
+      });
+    }
+
+    function saveSettings() {
+      pushHistory();
+      state.hpMode = draftSettings.hpMode;
+      state.style = draftSettings.style;
+      state.p1.name = document.getElementById('input-name-p1').value.trim() || '我方';
+      state.p2.name = document.getElementById('input-name-p2').value.trim() || '對方';
+
+      if (state.hpMode === 'unified') {
+        const uHp = clampHp(document.getElementById('input-unified-hp').value, 0, 500);
+        state.p1.maxHp = uHp;
+        state.p2.maxHp = uHp;
+      } else {
+        state.p1.maxHp = clampHp(document.getElementById('input-hp-p1').value, 0, 500);
+        state.p2.maxHp = clampHp(document.getElementById('input-hp-p2').value, 0, 500);
+      }
+
+      const resetOnSave = document.getElementById('chk-reset-on-save').checked;
+      if (resetOnSave) {
+        state.p1.evoStage = 0;
+        state.p2.evoStage = 0;
+        state.p1.currentHp = state.p1.maxHp;
+        state.p2.currentHp = state.p2.maxHp;
+        state.p1.statuses = [];
+        state.p2.statuses = [];
+      } else {
+        state.p1.currentHp = Math.min(state.p1.currentHp, getEffectiveMaxHp(state.p1));
+        state.p2.currentHp = Math.min(state.p2.currentHp, getEffectiveMaxHp(state.p2));
+      }
+
+      playSfx('reset');
+      saveState();
+      renderAll();
+      closeSettings();
+      showToast('雙人對戰設定已儲存');
+    }
+
+    function copyShareUrl() {
+      try {
+        const hp1 = draftSettings.hpMode === 'unified'
+          ? clampHp(document.getElementById('input-unified-hp').value, 0, 500)
+          : clampHp(document.getElementById('input-hp-p1').value, 0, 500);
+        const hp2 = draftSettings.hpMode === 'unified'
+          ? hp1
+          : clampHp(document.getElementById('input-hp-p2').value, 0, 500);
+        const p1Name = document.getElementById('input-name-p1').value.trim() || '我方';
+        const p2Name = document.getElementById('input-name-p2').value.trim() || '對方';
+
+        const url = new URL(window.location.href);
+        url.searchParams.set('p1', p1Name);
+        url.searchParams.set('hp1', hp1);
+        url.searchParams.set('t1', state.p1.type);
+        url.searchParams.set('p2', p2Name);
+        url.searchParams.set('hp2', hp2);
+        url.searchParams.set('t2', state.p2.type);
+        url.searchParams.set('style', draftSettings.style);
+
+        const textarea = document.createElement('textarea');
+        textarea.value = url.toString();
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textarea);
+
+        playSfx('click');
+        showToast('已複製雙人版對戰網址，可直接分享給同好！');
+      } catch (e) {
+        showToast('請將網頁部署至公開網址後即可分享連結');
+      }
+    }
+
+    // 初始化
+    function initApp() {
+      bindSliderSync('input-unified-hp', 'slider-unified-hp', 'unified');
+      bindSliderSync('input-hp-p1', 'slider-hp-p1', 'p1');
+      bindSliderSync('input-hp-p2', 'slider-hp-p2', 'p2');
+      renderAll();
+    }
+
+    if (document.readyState === 'loading') {
+      window.addEventListener('DOMContentLoaded', initApp);
+    } else {
+      initApp();
+    }
+  </script>
+</body>
+</html>
